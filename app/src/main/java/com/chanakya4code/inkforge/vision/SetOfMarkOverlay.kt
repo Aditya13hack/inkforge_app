@@ -33,14 +33,6 @@ object SetOfMarkOverlay {
     private const val BOX_PAD_PX = 4
     private const val PILL_W_PX = 46
     private const val PILL_H_PX = 36
-    private val boxColors = intArrayOf(
-        Color.rgb(229, 57, 53),
-        Color.rgb(30, 136, 229),
-        Color.rgb(67, 160, 71),
-        Color.rgb(251, 140, 0),
-        Color.rgb(142, 36, 170),
-        Color.rgb(0, 137, 123),
-    )
 
     /** Pure layout geometry clamped strictly inside `[0..canvasW, 0..canvasH]`. */
     fun computeLayout(
@@ -100,6 +92,14 @@ object SetOfMarkOverlay {
             canvas.drawText("RULES", 67f, 32f, textPaint)
 
             // Draw numbered candidate boxes.
+            val boxColors = intArrayOf(
+                Color.rgb(229, 57, 53),
+                Color.rgb(30, 136, 229),
+                Color.rgb(67, 160, 71),
+                Color.rgb(251, 140, 0),
+                Color.rgb(142, 36, 170),
+                Color.rgb(0, 137, 123),
+            )
             val layouts = computeLayout(candidates, copy.width, copy.height)
             layouts.forEachIndexed { idx, layout ->
                 val color = boxColors[idx % boxColors.size]

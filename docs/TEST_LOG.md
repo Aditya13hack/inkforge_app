@@ -8,6 +8,7 @@ Date: `2026-12-20`
 ## Automated
 | Suite | Tests | Passed | Failed |
 |---|---|---|---|
+| `AiJsonParserTest` | 24 | 24 | 0 |
 | `CandidateFinderTest` | 2 | 2 | 0 |
 | `ConnectedComponentsTest` | 2 | 2 | 0 |
 | `CoordinateMapperTest` | 3 | 3 | 0 |
@@ -20,12 +21,15 @@ Date: `2026-12-20`
 | `LevelBuilderAndEndToEndTest` | 2 | 2 | 0 |
 | `LevelValidatorTest` | 2 | 2 | 0 |
 | `RuleKeywordMapperTest` | 2 | 2 | 0 |
+| `SetOfMarkOverlayTest` | 1 | 1 | 0 |
+| `SketchOrchestratorTest` | 3 | 3 | 0 |
 | `SpawnFinderTest` | 1 | 1 | 0 |
 | `SpikeAJBox2dTest` | 1 | 1 | 0 |
 | `TiltMapperTest` | 2 | 2 | 0 |
 | `TriggerSystemTest` | 5 | 5 | 0 |
+| `VoiceKeywordParserAndToolValidatorTest` | 2 | 2 | 0 |
 | `WallRectBuilderTest` | 3 | 3 | 0 |
-| **Total (Phase 2)** | **42** | **42** | **0** |
+| **Total (Phase 3)** | **72** | **72** | **0** |
 
 ## Manual matrix (Part L2)
 | # | Scenario | Result | Notes |

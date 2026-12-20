@@ -81,6 +81,7 @@ fun CompileVerifyScreen(
     selectedHeroPower: HeroPower,
     isDemo: Boolean,
     isDebuggable: Boolean,
+    aiStatusNote: String? = null,
     onCycleCandidate: (candidateId: Int, next: ObjectType) -> Unit,
     onPlaceGoal: (NRect) -> Unit,
     onToggleRule: (Rule) -> Unit,
@@ -137,8 +138,14 @@ fun CompileVerifyScreen(
                     color = Color(0x337CF7FF),
                     shape = RoundedCornerShape(999.dp),
                 ) {
+                    val label = aiStatusNote
+                        ?: if (buildResult.blueprint.stats.aiUsed) {
+                            "AI: labelled (${buildResult.blueprint.stats.aiMs ?: 0}ms)"
+                        } else {
+                            "AI: unavailable — using rules"
+                        }
                     Text(
-                        text = if (buildResult.blueprint.stats.aiUsed) "AI: active" else "AI: unavailable — using rules",
+                        text = label,
                         color = Color(0xFF7CF7FF),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -234,6 +241,12 @@ fun CompileVerifyScreen(
                 }
             }
 
+            Text(
+                text = "${buildResult.blueprint.missionTitle} — ${buildResult.blueprint.missionIntro}",
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+            )
             Text(
                 text = "Tap a box to cycle its type" +
                     (if (needsGoal) " • Tap empty sheet to place GOAL" else "") +

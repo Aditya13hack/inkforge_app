@@ -1,6 +1,6 @@
 # InkForge AI — Progress Log
 
-Current status: **Phase 2 complete (pending human phone gate)**
+Current status: **Phase 3 complete (pending combined Phase 2 + Phase 3 human phone gate)**
 
 ## Setup Checklist Status
 - [x] Android Studio project exists at `D:\inkforge_app` (`com.chanakya4code.inkforge`, `minSdk 26`, `compileSdk`/`targetSdk 37`)
@@ -27,7 +27,9 @@ Current status: **Phase 2 complete (pending human phone gate)**
   - Verified on `realme RMX3853IN` (Android 16): Demo Levels 1 & 2 playable, tilt movement works, touch jump works, haptics work, touch/tilt button toggle works.
   - Note: explicit separate confirmation of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270` kept on the final manual matrix checklist.
 - **Phase 2** — Pure-Kotlin vision pipeline (`VisionModels`, `InkMasker`, `ConnectedComponents`, `CandidateFinder`, `WallRectBuilder`, `SpawnFinder`, `RuleKeywordMapper`, `LevelValidator`, `LevelAnalyzer`, `LevelBuilder`), Android capture/OCR/sprites (`ImageIo`, `PerspectiveWarper`, `OcrRuleReader`, `SpriteCutter`, `SetOfMarkOverlay`, `DemoSketchFactory`, `CameraCaptureScreen`, `AmbientLightManager`), UI (`ProcessingScreen`, `CompileVerifyScreen`, `PipelineDebugScreen`, `TypeChip`), smooth `ALPHA_8` ink mask rendering, and 8 new JVM unit test suites (total **42 / 42** passed).
-  - Pending human gate: install `app-debug.apk`, test *Play Demo Sketch*, 3 real photos (including coloured + empty), and *Debug Stages*; report timings and any `Config.kt` tuning needed; reply `CONTINUE`.
+  - Pending human gate: combined with Phase 3 phone test below.
+- **Phase 3** — On-device AI layer (`core/Result.kt`, `core/AppSettings.kt`, `Prompts`, `AiJsonParser`, `VoiceKeywordParser`, `MissionComposer`, `SketchAiCompiler`, `FallbackRuleCompiler`, `LiteRtEngineHolder`, `LiteRtGemmaCompiler`, `SketchOrchestrator`, `GameMasterVoice`), `InkForgeApp` warm-up + `onTrimMemory`, `StatusChip`, `SettingsScreen`, full wiring into Capture/Processing/Review/Play, and 4 new JVM test suites (24 `AiJsonParser` cases + voice/validator + `SetOfMarkOverlay` + `SketchOrchestrator`). Total **72 / 72** passed; zero compiler warnings; merged manifest verified no `INTERNET` permission.
+  - Pending human gate: test Phase 2 (*Play Demo Sketch*, 3 real photos, *Debug Stages*, low-light warning) + Phase 3 (Settings, model absent fallback, model present + Airplane mode labelling/mission/TTS, kill/restart reload once); record timings & correct/total label ratio in `docs/TEST_LOG.md`; reply `CONTINUE`.
 
 ## Config.kt Tuning Log
 - Initial values copied verbatim from Blueprint v2 Part E5 (no tuning changes yet).

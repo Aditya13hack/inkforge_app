@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.chanakya4code.inkforge.ai.GameMasterVoice
 import com.chanakya4code.inkforge.domain.GamePhase
 import com.chanakya4code.inkforge.game.GameEngine
 import com.chanakya4code.inkforge.game.GameSurfaceView
@@ -48,23 +50,46 @@ import com.chanakya4code.inkforge.game.Renderer
 import com.chanakya4code.inkforge.sensors.TiltSensorManager
 
 /**
- * Full-screen landscape gameplay host binding [GameSurfaceView], HUD, touch fallback, and result card.
+ * Full-screen landscape gameplay host binding [GameSurfaceView], HUD, touch fallback, captions, and result card.
  */
 @Composable
 fun GamePlayScreen(
     activity: Activity,
     engine: GameEngine,
     tiltSensor: TiltSensorManager,
+    gameMasterVoice: GameMasterVoice? = null,
+    forceTouchControls: Boolean = false,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snapshot by engine.snapshot.collectAsState()
 
-    var showTouchControls by remember { mutableStateOf(tiltSensor.isSensorMissing) }
+    var showTouchControls by remember(forceTouchControls) {
+        mutableStateOf(tiltSensor.isSensorMissing || forceTouchControls)
+    }
     var leftHeld by remember { mutableStateOf(false) }
     var rightHeld by remember { mutableStateOf(false) }
     var renderError by remember { mutableStateOf<String?>(null) }
+    var prevDeaths by remember(engine) { mutableStateOf(0) }
+    var prevPhase by remember(engine) { mutableStateOf(GamePhase.PLAYING) }
+
+    LaunchedEffect(engine, gameMasterVoice) {
+        gameMasterVoice?.onCaption = { text -> engine.showCaption(text, 3.2f) }
+        gameMasterVoice?.speakMissionStart(engine.blueprint.missionTitle, engine.blueprint.missionIntro)
+    }
+    LaunchedEffect(snapshot.deaths) {
+        if (snapshot.deaths > prevDeaths) {
+            prevDeaths = snapshot.deaths
+            gameMasterVoice?.speakDeath()
+        }
+    }
+    LaunchedEffect(snapshot.phase) {
+        if (snapshot.phase == GamePhase.WON && prevPhase != GamePhase.WON) {
+            gameMasterVoice?.speakWin()
+        }
+        prevPhase = snapshot.phase
+    }
 
     val renderer = remember { Renderer() }
     val surfaceView = remember(engine) {

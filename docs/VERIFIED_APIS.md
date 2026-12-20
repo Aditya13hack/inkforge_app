@@ -20,7 +20,7 @@ Recorded per Master Blueprint v2 Part C rule 2 (`library | version | symbol | ho
 | `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `Contents.of(String)` / `Contents.of(vararg Content)` / `Contents.of(List<Content>)` | `javap` on `litertlm-android-0.21.0-api.jar` |
 | `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `Content.ImageFile(absolutePath: String)`, `Content.ImageBytes(bytes: ByteArray)`, `Content.Text(text: String)` | `javap` on `litertlm-android-0.21.0-api.jar` |
 | `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `Message` has **no `.text` property**; exposes `getContents(): Contents` (`Content.Text.text`), `getChannels(): Map<String, String>`, `getToolCalls()`, `toString()` | `javap` on `litertlm-android-0.21.0-api.jar` |
-| `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `Conversation.sendMessage(Contents)`, `sendMessageAsync(Contents): Flow<Message>`, `cancelProcess()`, `close()` | `javap` on `litertlm-android-0.21.0-api.jar` |
+| `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `Conversation.sendMessage(Contents)`, `sendMessageStream(Contents): Flow<Message>` (non-deprecated; `sendMessageAsync` is deprecated in `0.21.0`), `cancelProcess()`, `close()` | `javap` + Kotlin compiler warning check |
 | `com.google.ai.edge.litertlm:litertlm-android` | `0.21.0` | `ExperimentalFlags.enableSpeculativeDecoding` (Boolean?) | `javap` on `litertlm-android-0.21.0-api.jar` |
 | `androidx.camera:camera-{core,camera2,lifecycle,view}` | `1.6.2` | All four artifacts exist at `1.6.2` | Live Google Maven `.pom` checks |
 | `androidx.camera:camera-core` | `1.6.2` | `ImageProxy.toBitmap(): Bitmap` (default interface method) | `javap` on `camera-core-1.6.2-api.jar` |

@@ -89,8 +89,8 @@ class GameEngine(
     private var dyingTimer: Float = 0f
     private var accumulator: Float = 0f
     private var lastSnapshotPushSec: Float = -1f
-    private var activeCaption: String? = null
-    private var captionTimer: Float = 0f
+    @Volatile private var activeCaption: String? = null
+    @Volatile private var captionTimer: Float = 0f
     private var respawnPoint: Point2D = CoordinateMapper.nToWorld(blueprint.hero.x, blueprint.hero.y)
     private var particleCursor = 0
 

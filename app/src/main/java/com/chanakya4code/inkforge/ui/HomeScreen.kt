@@ -25,18 +25,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.chanakya4code.inkforge.core.AiStatus
+import com.chanakya4code.inkforge.ui.components.StatusChip
 
 /**
- * Landscape Home screen launching paper scan, synthetic demo sketch, hard-coded demo levels, and debug spikes.
+ * Landscape Home screen launching paper scan, synthetic demo sketch, hard-coded demo levels, settings, and debug spikes.
  */
 @Composable
 fun HomeScreen(
     isDebuggable: Boolean,
     sensorMissing: Boolean,
+    aiStatus: AiStatus,
     onScanPaper: () -> Unit,
     onPlayDemoSketch: () -> Unit,
     onPlayDemo1: () -> Unit,
     onPlayDemo2: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenDebugSpikes: () -> Unit,
 ) {
     Box(
@@ -64,7 +68,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     Text(
-                        text = "OFFLINE • PHASE 2 VISION PIPELINE",
+                        text = "OFFLINE • PHASE 3 ON-DEVICE AI",
                         color = Color(0xFF7CF7FF),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -78,7 +82,7 @@ fun HomeScreen(
                 )
                 Text(
                     text = "Any paper sketch becomes a playable physics game.\n" +
-                        "Phase 2: CameraX capture, pure-Kotlin CV, RULES strip OCR, manual Review & Validator.",
+                        "CV owns geometry; on-device Gemma 4 E2B labels doodles (with rules-only fallback).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFC8D3E8),
                 )
@@ -92,11 +96,7 @@ fun HomeScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF9EB0CC),
                 )
-                Text(
-                    text = "AI: unavailable — using rules (wired in Phase 3)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF9EB0CC),
-                )
+                StatusChip(status = aiStatus)
             }
 
             Column(
@@ -144,14 +144,17 @@ fun HomeScreen(
                         Text("Demo Level 2", color = Color.White)
                     }
                 }
-                if (isDebuggable) {
-                    OutlinedButton(
-                        onClick = onOpenDebugSpikes,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp),
-                    ) {
-                        Text("Debug: Phase 0 Spikes (B–E)", color = Color(0xFFEAF1FF))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+                        Text("Settings", color = Color(0xFFEAF1FF))
+                    }
+                    if (isDebuggable) {
+                        OutlinedButton(onClick = onOpenDebugSpikes, modifier = Modifier.weight(1f)) {
+                            Text("Debug Spikes", color = Color(0xFFEAF1FF))
+                        }
                     }
                 }
             }

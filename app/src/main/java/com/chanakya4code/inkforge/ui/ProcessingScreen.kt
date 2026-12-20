@@ -35,6 +35,7 @@ fun ProcessingScreen(
         "Find ink & colour masks",
         "Find doodles",
         "Read RULES strip (OCR)",
+        "AI reading doodles & mission",
         "Build level",
     )
 
