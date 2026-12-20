@@ -8,16 +8,24 @@ Date: `2026-12-20`
 ## Automated
 | Suite | Tests | Passed | Failed |
 |---|---|---|---|
+| `CandidateFinderTest` | 2 | 2 | 0 |
+| `ConnectedComponentsTest` | 2 | 2 | 0 |
+| `CoordinateMapperTest` | 3 | 3 | 0 |
+| `EnemySystemTest` | 4 | 4 | 0 |
 | `ExampleUnitTest` | 1 | 1 | 0 |
 | `GameEngineTest` | 1 | 1 | 0 |
-| `SpikeAJBox2dTest` | 1 | 1 | 0 |
-| `CoordinateMapperTest` | 3 | 3 | 0 |
-| `JBox2dWorldBuilderTest` | 2 | 2 | 0 |
 | `HeroControllerTest` | 6 | 6 | 0 |
-| `TriggerSystemTest` | 5 | 5 | 0 |
-| `EnemySystemTest` | 4 | 4 | 0 |
+| `InkMaskerTest` | 3 | 3 | 0 |
+| `JBox2dWorldBuilderTest` | 2 | 2 | 0 |
+| `LevelBuilderAndEndToEndTest` | 2 | 2 | 0 |
+| `LevelValidatorTest` | 2 | 2 | 0 |
+| `RuleKeywordMapperTest` | 2 | 2 | 0 |
+| `SpawnFinderTest` | 1 | 1 | 0 |
+| `SpikeAJBox2dTest` | 1 | 1 | 0 |
 | `TiltMapperTest` | 2 | 2 | 0 |
-| **Total (Phase 1 fix)** | **25** | **25** | **0** |
+| `TriggerSystemTest` | 5 | 5 | 0 |
+| `WallRectBuilderTest` | 3 | 3 | 0 |
+| **Total (Phase 2)** | **42** | **42** | **0** |
 
 ## Manual matrix (Part L2)
 | # | Scenario | Result | Notes |
@@ -69,4 +77,5 @@ Date: `2026-12-20`
 
 ## Known issues
 - Phase 1 crash found on device (`GameEngine.<init>` called `buildSnapshot()` before `phase`/`theme` initialized) — fixed and covered by `GameEngineTest`.
-- Pending: LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, Demo Levels 1 & 2 playtest, and tilt sign verification in both landscape orientations.
+- Pending: LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, and explicit separate verification of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270`.
+- Phase 1 quick device check (`realme RMX3853IN`): Demo Levels 1 & 2 run; tilt backward/forward, tap jump, haptics, and touch/tilt toggle all confirmed working by user.

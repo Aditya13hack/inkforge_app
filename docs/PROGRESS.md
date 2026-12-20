@@ -1,6 +1,6 @@
 # InkForge AI — Progress Log
 
-Current status: **Phase 1 complete (pending human phone gate; Phase 0 Spikes B–E deferred to phone test)**
+Current status: **Phase 2 complete (pending human phone gate)**
 
 ## Setup Checklist Status
 - [x] Android Studio project exists at `D:\inkforge_app` (`com.chanakya4code.inkforge`, `minSdk 26`, `compileSdk`/`targetSdk 37`)
@@ -24,7 +24,10 @@ Current status: **Phase 1 complete (pending human phone gate; Phase 0 Spikes B�
   - Pending human gate: Spikes B–E tested on `realme RMX3853IN` (Android 16) — B (OCR `MOON` 67 ms, no `INTERNET`), SpeechRecognizer (`standard=true, onDevice=true`), C (`MODEL_MISSING` clean — model push pending), D (`1920x1440`, 10.5 MB bitmap, 9 MB heap), E (`120 FPS`, `120Hz`, modes `1264x2780 @ 120/60/90Hz`).
 - **Phase 1** — Domain contracts, JBox2D world builder, hero/trigger/enemy systems, fixed-step `GameEngine`, `GameCommand` queue, `Renderer`, `GameSurfaceView`, `SampleLevels` (Levels 1 & 2), `TiltSensorManager` + `TiltMapper`, `HapticsManager`, `TelemetryMonitor` (FPS + refresh Hz), `HomeScreen`, `GamePlayScreen`, `MainActivity` immersive/rotation-safe wiring, and all 6 required JVM unit test suites.
   - Fixed real-device crash (`NPE` in `GameEngine.<init>` calling `buildSnapshot()` before `phase`/`theme` initialized) and added `GameEngineTest`.
-  - Pending human gate: play Demo Levels 1 & 2 on phone, verify clockwise tilt moves hero right in both landscape orientations (`ROTATION_90` and `ROTATION_270`), verify FPS/pause/resume/rotation stability, reply `CONTINUE`.
+  - Verified on `realme RMX3853IN` (Android 16): Demo Levels 1 & 2 playable, tilt movement works, touch jump works, haptics work, touch/tilt button toggle works.
+  - Note: explicit separate confirmation of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270` kept on the final manual matrix checklist.
+- **Phase 2** — Pure-Kotlin vision pipeline (`VisionModels`, `InkMasker`, `ConnectedComponents`, `CandidateFinder`, `WallRectBuilder`, `SpawnFinder`, `RuleKeywordMapper`, `LevelValidator`, `LevelAnalyzer`, `LevelBuilder`), Android capture/OCR/sprites (`ImageIo`, `PerspectiveWarper`, `OcrRuleReader`, `SpriteCutter`, `SetOfMarkOverlay`, `DemoSketchFactory`, `CameraCaptureScreen`, `AmbientLightManager`), UI (`ProcessingScreen`, `CompileVerifyScreen`, `PipelineDebugScreen`, `TypeChip`), smooth `ALPHA_8` ink mask rendering, and 8 new JVM unit test suites (total **42 / 42** passed).
+  - Pending human gate: install `app-debug.apk`, test *Play Demo Sketch*, 3 real photos (including coloured + empty), and *Debug Stages*; report timings and any `Config.kt` tuning needed; reply `CONTINUE`.
 
 ## Config.kt Tuning Log
 - Initial values copied verbatim from Blueprint v2 Part E5 (no tuning changes yet).

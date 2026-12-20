@@ -27,12 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Phase 1 landscape Home screen launching hard-coded demo levels and debug verification spikes.
+ * Landscape Home screen launching paper scan, synthetic demo sketch, hard-coded demo levels, and debug spikes.
  */
 @Composable
 fun HomeScreen(
     isDebuggable: Boolean,
     sensorMissing: Boolean,
+    onScanPaper: () -> Unit,
+    onPlayDemoSketch: () -> Unit,
     onPlayDemo1: () -> Unit,
     onPlayDemo2: () -> Unit,
     onOpenDebugSpikes: () -> Unit,
@@ -51,7 +53,7 @@ fun HomeScreen(
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -62,7 +64,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     Text(
-                        text = "OFFLINE • PHASE 1 DEMO",
+                        text = "OFFLINE • PHASE 2 VISION PIPELINE",
                         color = Color(0xFF7CF7FF),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -75,8 +77,8 @@ fun HomeScreen(
                     color = Color.White,
                 )
                 Text(
-                    text = "Sketch becomes a playable physics world.\n" +
-                        "Phase 1: JBox2D physics, tilt + tap controls, triggers, enemies & haptics.",
+                    text = "Any paper sketch becomes a playable physics game.\n" +
+                        "Phase 2: CameraX capture, pure-Kotlin CV, RULES strip OCR, manual Review & Validator.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFC8D3E8),
                 )
@@ -91,46 +93,63 @@ fun HomeScreen(
                     color = Color(0xFF9EB0CC),
                 )
                 Text(
-                    text = "AI: unavailable (wired in Phase 3)",
+                    text = "AI: unavailable — using rules (wired in Phase 3)",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF9EB0CC),
                 )
             }
 
             Column(
-                modifier = Modifier.weight(0.9f),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(0.95f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = onPlayDemo1,
+                    onClick = onScanPaper,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF5CFF9D),
                         contentColor = Color(0xFF0B1020),
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(50.dp),
                 ) {
-                    Text("Play Demo Level 1 (Ramp & Spring)", fontWeight = FontWeight.SemiBold)
+                    Text("Scan Paper (Camera / Gallery)", fontWeight = FontWeight.Bold)
                 }
                 Button(
-                    onClick = onPlayDemo2,
+                    onClick = onPlayDemoSketch,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF7CF7FF),
                         contentColor = Color(0xFF0B1020),
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(48.dp),
                 ) {
-                    Text("Play Demo Level 2 (Ice & Enemy)", fontWeight = FontWeight.SemiBold)
+                    Text("Play Demo Sketch (CV + OCR)", fontWeight = FontWeight.SemiBold)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onPlayDemo1,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Demo Level 1", color = Color.White)
+                    }
+                    OutlinedButton(
+                        onClick = onPlayDemo2,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Demo Level 2", color = Color.White)
+                    }
                 }
                 if (isDebuggable) {
                     OutlinedButton(
                         onClick = onOpenDebugSpikes,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
+                            .height(42.dp),
                     ) {
                         Text("Debug: Phase 0 Spikes (B–E)", color = Color(0xFFEAF1FF))
                     }
