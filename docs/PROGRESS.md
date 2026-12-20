@@ -9,7 +9,7 @@ Current status: **Phase 0 complete (pending human phone gate)**
 - [x] `docs/` and `test_photos/` created
 - [x] `git init`, fresh template committed (`242291b`), branch `main`
 - [x] `INKFORGE_MASTER_BLUEPRINT.md` (v2) committed (`564591c`)
-- [ ] GitHub remote repo created and pushed (human action)
+- [x] GitHub remote repo linked and pushed (`https://github.com/Aditya13hack/inkforge_app.git`, branch `main`)
 - [ ] Permanent user env vars `JAVA_HOME`, `ANDROID_HOME`, `platform-tools` on PATH (human optional — Gradle works with session env vars)
 - [ ] Phone connected with USB debugging (`adb devices` currently empty — human action)
 - [ ] `gemma-4-E2B-it.litertlm` downloaded from Hugging Face to `D:\models\` (human action — requires HF account + Gemma terms)
