@@ -1,14 +1,15 @@
 # InkForge AI — Test Log
 
-Device: `<not connected yet>`
-Android version: `<pending>`
-Build: `<debug apk sha/commit — pending>`
+Device: `realme RMX3853IN` (`arm64`, USB id `aa288ab8`)
+Android version: `16`
+Build: `debug` (commit `2d11be9` + Phase 1 `GameEngine` init-order fix)
 Date: `2026-12-20`
 
 ## Automated
 | Suite | Tests | Passed | Failed |
 |---|---|---|---|
 | `ExampleUnitTest` | 1 | 1 | 0 |
+| `GameEngineTest` | 1 | 1 | 0 |
 | `SpikeAJBox2dTest` | 1 | 1 | 0 |
 | `CoordinateMapperTest` | 3 | 3 | 0 |
 | `JBox2dWorldBuilderTest` | 2 | 2 | 0 |
@@ -16,7 +17,7 @@ Date: `2026-12-20`
 | `TriggerSystemTest` | 5 | 5 | 0 |
 | `EnemySystemTest` | 4 | 4 | 0 |
 | `TiltMapperTest` | 2 | 2 | 0 |
-| **Total (Phase 1)** | **24** | **24** | **0** |
+| **Total (Phase 1 fix)** | **25** | **25** | **0** |
 
 ## Manual matrix (Part L2)
 | # | Scenario | Result | Notes |
@@ -56,5 +57,16 @@ Date: `2026-12-20`
 | Measured refresh rate | pending | |
 | Battery % / temp / thermal (10 min soak) | pending | |
 
+## Phase 0 Device Spikes (`realme RMX3853IN`)
+| Spike | Result | Measured Output |
+|---|---|---|
+| Spike A (JBox2D JVM) | PASS | `SpikeAJBox2dTest` passed |
+| Spike B (ML Kit OCR, no `INTERNET`) | PASS | `Contains MOON: true`, **67 ms** |
+| SpeechRecognizer probe | PASS | `standard=true`, `onDevice=true` |
+| Spike C (LiteRT-LM, no model) | PASS (missing path) | `MODEL_MISSING` cleanly (model not pushed yet) |
+| Spike D (CameraX capped capture) | PASS | `1920x1440`, `rot=0`, bitmap `10.5 MB`, heap `9 MB` |
+| Spike E (SurfaceView FPS/Hz) | PASS | **120 FPS**, `refresh now=120Hz`, `max=120Hz`, modes `1264x2780 @ 120/60/90Hz` |
+
 ## Known issues
-- Physical phone not connected during Phases 0–1; Spikes B–E, tilt sign direction in `ROTATION_90`/`ROTATION_270`, haptics, display refresh modes, and `lockHardwareCanvas()` have not yet been executed on hardware.
+- Phase 1 crash found on device (`GameEngine.<init>` called `buildSnapshot()` before `phase`/`theme` initialized) — fixed and covered by `GameEngineTest`.
+- Pending: LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, Demo Levels 1 & 2 playtest, and tilt sign verification in both landscape orientations.

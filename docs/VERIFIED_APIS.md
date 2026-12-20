@@ -33,10 +33,13 @@ Recorded per Master Blueprint v2 Part C rule 2 (`library | version | symbol | ho
 | `android.view.Surface` | SDK 37 (`minSdk 26`) | `setFrameRate(float, int)`, `FRAME_RATE_COMPATIBILITY_DEFAULT` (API 30+, guarded) | `javap` on `android-37.0/android.jar` (device refresh modes **pending phone**) |
 | Transitive manifest check | debug build | `transport-backend-cct:2.3.3` injects `INTERNET`; `media3-common:1.9.0`/`transport-runtime:2.2.6` inject `ACCESS_NETWORK_STATE` — stripped with `tools:node="remove"` | `manifest-merger-debug-report.txt` + merged `AndroidManifest.xml` |
 
+## Physical-Device Verification Results (`realme RMX3853IN`, Android 16, `arm64`)
+- **ML Kit bundled OCR (`text-recognition:16.0.1`) with `INTERNET` & `ACCESS_NETWORK_STATE` removed:** PASS — Spike B read `"MOON"` (`containsMoon=true`) in **67 ms**.
+- **`SpeechRecognizer`:** `standard=true`, `onDevice=true` (on-device offline recognition available).
+- **LiteRT-LM (`litertlm-android:0.21.0`) without model:** PASS — cleanly reported `MODEL_MISSING` at `/storage/emulated/0/Android/data/com.chanakya4code.inkforge/files/models/gemma-4-E2B-it.litertlm`. (Model-present GPU/CPU test still pending.)
+- **CameraX (`1.6.2`) `ViewPort` + `ResolutionStrategy(2560x1440, FALLBACK_RULE_CLOSEST_LOWER)`:** PASS — captured `1920x1440`, `rot=0`, bitmap `10.5 MB`, heap used `9 MB`.
+- **`SurfaceView` + `setFrameRate` / `Display.getSupportedModes()`:** PASS — measured **120 FPS**, `refresh now=120Hz`, `max=120Hz`, modes `1264x2780 @ 120Hz, 60Hz, 90Hz`.
+
 ## Pending Physical-Device Verification (Part B5)
-- `SpeechRecognizer.isOnDeviceRecognitionAvailable` return value on target phone
-- `SurfaceHolder.lockHardwareCanvas()` stability vs `lockCanvas()` fallback on target phone
-- `Display.getSupportedModes()` and `Surface.setFrameRate()` behavior on target phone
 - LiteRT-LM `Backend.GPU()` vs `Backend.CPU()` initialization and real timings with `gemma-4-E2B-it.litertlm`
-- CameraX `ViewPort` + `ResolutionStrategy(Size(2560, 1440), FALLBACK_RULE_CLOSEST_LOWER)` actual captured dimensions on target phone
 - Tilt sign mapping in `ROTATION_90` and `ROTATION_270` (Phase 1)

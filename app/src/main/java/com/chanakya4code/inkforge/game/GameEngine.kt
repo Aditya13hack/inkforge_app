@@ -52,9 +52,6 @@ class GameEngine(
     @Volatile var jumpHeld: Boolean = false
     @Volatile var paused: Boolean = false
 
-    private val _snapshot = MutableStateFlow(buildSnapshot())
-    val snapshot: StateFlow<GameSnapshot> = _snapshot.asStateFlow()
-
     lateinit var builtWorld: BuiltWorld
         private set
     val heroController = HeroController(blueprint.hero.power)
@@ -97,8 +94,13 @@ class GameEngine(
     private var respawnPoint: Point2D = CoordinateMapper.nToWorld(blueprint.hero.x, blueprint.hero.y)
     private var particleCursor = 0
 
+    private val _snapshot: MutableStateFlow<GameSnapshot>
+    val snapshot: StateFlow<GameSnapshot>
+
     init {
         rebuildWorld()
+        _snapshot = MutableStateFlow(buildSnapshot())
+        snapshot = _snapshot.asStateFlow()
     }
 
     /** Enqueues a thread-safe [GameCommand] to execute on the game thread at frame start. */

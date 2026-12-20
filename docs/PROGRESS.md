@@ -21,10 +21,10 @@ Current status: **Phase 1 complete (pending human phone gate; Phase 0 Spikes B�
   - Upgraded `kotlin` from template `2.2.10` to `2.4.21` (and `kotlinx-serialization-json` `1.9.0` → `1.13.0`) after observing the exact Kotlin `2.4.0` vs `2.2.0` metadata error from `litertlm-android:0.21.0`.
   - Discovered `litertlm-android:0.21.0` `Message` has no `.text` property; implemented `extractMessageText` using `message.contents.contents` (`Content.Text.text`) with `toString()` fallback.
   - Discovered `transport-backend-cct:2.3.3` (transitive from ML Kit) injected `android.permission.INTERNET` and `media3-common`/`transport-runtime` injected `ACCESS_NETWORK_STATE` into the merged manifest; stripped both with `tools:node="remove"` and verified clean merged manifest.
-  - Pending human gate: Spikes B–E deferred until phone is connected (user opted to proceed to Phase 1).
+  - Pending human gate: Spikes B–E tested on `realme RMX3853IN` (Android 16) — B (OCR `MOON` 67 ms, no `INTERNET`), SpeechRecognizer (`standard=true, onDevice=true`), C (`MODEL_MISSING` clean — model push pending), D (`1920x1440`, 10.5 MB bitmap, 9 MB heap), E (`120 FPS`, `120Hz`, modes `1264x2780 @ 120/60/90Hz`).
 - **Phase 1** — Domain contracts, JBox2D world builder, hero/trigger/enemy systems, fixed-step `GameEngine`, `GameCommand` queue, `Renderer`, `GameSurfaceView`, `SampleLevels` (Levels 1 & 2), `TiltSensorManager` + `TiltMapper`, `HapticsManager`, `TelemetryMonitor` (FPS + refresh Hz), `HomeScreen`, `GamePlayScreen`, `MainActivity` immersive/rotation-safe wiring, and all 6 required JVM unit test suites.
-  - Verified `24 / 24` JVM unit tests passing (`assembleDebug` green, `app-debug.apk` `51.91 MB`).
-  - Pending human gate: install on phone, run Phase 0 Spikes B–E + play Demo Levels 1 & 2, verify clockwise rotation moves hero right in **both** landscape orientations (`ROTATION_90` and `ROTATION_270`), verify FPS/pause/resume/rotation stability, reply `CONTINUE`.
+  - Fixed real-device crash (`NPE` in `GameEngine.<init>` calling `buildSnapshot()` before `phase`/`theme` initialized) and added `GameEngineTest`.
+  - Pending human gate: play Demo Levels 1 & 2 on phone, verify clockwise tilt moves hero right in both landscape orientations (`ROTATION_90` and `ROTATION_270`), verify FPS/pause/resume/rotation stability, reply `CONTINUE`.
 
 ## Config.kt Tuning Log
 - Initial values copied verbatim from Blueprint v2 Part E5 (no tuning changes yet).
