@@ -7,6 +7,8 @@ import com.chanakya4code.inkforge.ai.LiteRtEngineHolder
 import com.chanakya4code.inkforge.ai.LiteRtGemmaCompiler
 import com.chanakya4code.inkforge.core.AppSettings
 import com.chanakya4code.inkforge.core.InkLog
+import com.chanakya4code.inkforge.core.LevelRepository
+import com.chanakya4code.inkforge.core.SoundManager
 import com.chanakya4code.inkforge.core.TelemetryMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,10 @@ class InkForgeApp : Application() {
         private set
     lateinit var gameMasterVoice: GameMasterVoice
         private set
+    lateinit var soundManager: SoundManager
+        private set
+    lateinit var levelRepository: LevelRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -39,6 +45,9 @@ class InkForgeApp : Application() {
         aiCompiler = LiteRtGemmaCompiler(engineHolder)
         gameMasterVoice = GameMasterVoice(this)
         gameMasterVoice.soundEnabled = settings.state.value.soundEnabled
+        soundManager = SoundManager(this)
+        soundManager.enabled = settings.state.value.soundEnabled
+        levelRepository = LevelRepository(filesDir)
 
         // Warm up the model ~1.5 s after startup on the AI executor (never blocking UI, Part H2).
         appScope.launch {
@@ -60,6 +69,7 @@ class InkForgeApp : Application() {
     }
 
     override fun onTerminate() {
+        soundManager.release()
         gameMasterVoice.shutdown()
         aiCompiler.close()
         super.onTerminate()

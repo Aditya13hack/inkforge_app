@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import com.chanakya4code.inkforge.core.Config
 import com.chanakya4code.inkforge.core.HapticEvent
 import com.chanakya4code.inkforge.core.HapticsManager
+import com.chanakya4code.inkforge.core.SfxEvent
+import com.chanakya4code.inkforge.core.SoundManager
 import com.chanakya4code.inkforge.core.TelemetryMonitor
 import com.chanakya4code.inkforge.domain.GamePhase
 import com.chanakya4code.inkforge.domain.GameSnapshot
@@ -46,6 +48,7 @@ class GameEngine(
     var heroSpriteBitmap: Bitmap? = null,
     private val initialCoins: Int = 0,
     private val initialDeaths: Int = 0,
+    private val sound: SoundManager? = null,
 ) {
     private val commandQueue = ConcurrentLinkedQueue<GameCommand>()
     private val jumpPressedFlag = AtomicBoolean(false)
@@ -300,12 +303,14 @@ class GameEngine(
         if (triggerOutcome.coinsCollected.isNotEmpty()) {
             coinsCollected += triggerOutcome.coinsCollected.size
             haptics?.play(HapticEvent.COIN)
+            sound?.play(SfxEvent.COIN, rate = (0.95f + 0.05f * (coinsCollected % 5)).coerceAtMost(1.3f))
             triggerOutcome.coinsCollected.forEach { pt ->
                 spawnBurst(pt.x, pt.y, 10, 0xFFFFD54F.toInt())
             }
         }
         if (triggerOutcome.bouncedSpring) {
             haptics?.play(HapticEvent.SPRING)
+            sound?.play(SfxEvent.SPRING, rate = (1.15f - 0.02f * gravityMagnitude).coerceIn(0.85f, 1.25f))
             spawnBurst(postPos.x, postPos.y - builtWorld.heroRadius * gravitySign, 10, 0xFF4FC3F7.toInt())
         }
         triggerOutcome.newVy?.let { newVy ->
@@ -317,6 +322,7 @@ class GameEngine(
         if (triggerOutcome.reachedGoal) {
             phase = GamePhase.WON
             haptics?.play(HapticEvent.GOAL)
+            sound?.play(SfxEvent.GOAL)
             spawnBurst(postPos.x, postPos.y, 28, 0xFF66BB6A.toInt())
             pushSnapshotNow()
             return
@@ -414,6 +420,7 @@ class GameEngine(
         phase = GamePhase.DYING
         dyingTimer = Config.RESPAWN_DELAY_S
         haptics?.play(HapticEvent.DEATH)
+        sound?.play(SfxEvent.DEATH)
         spawnBurst(x, y, 24, 0xFFFF5252.toInt())
 
         val reactions = director.onDeath(x, y, triggerSystem.checkpoints)

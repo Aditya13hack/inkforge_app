@@ -3,6 +3,7 @@ package com.chanakya4code.inkforge
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.view.Surface
@@ -11,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +27,8 @@ import com.chanakya4code.inkforge.ai.SketchOrchestrator
 import com.chanakya4code.inkforge.core.Config
 import com.chanakya4code.inkforge.core.HapticsManager
 import com.chanakya4code.inkforge.core.InkLog
+import com.chanakya4code.inkforge.core.SavedLevelSummary
+import com.chanakya4code.inkforge.core.ThemeMode
 import com.chanakya4code.inkforge.domain.HeroPower
 import com.chanakya4code.inkforge.domain.LabelSource
 import com.chanakya4code.inkforge.domain.MissionText
@@ -39,12 +43,15 @@ import com.chanakya4code.inkforge.game.SampleLevels
 import com.chanakya4code.inkforge.sensors.AmbientLightManager
 import com.chanakya4code.inkforge.sensors.TiltSensorManager
 import com.chanakya4code.inkforge.ui.CompileVerifyScreen
+import com.chanakya4code.inkforge.ui.CornerAdjustScreen
 import com.chanakya4code.inkforge.ui.DebugSpikeScreen
 import com.chanakya4code.inkforge.ui.GamePlayScreen
 import com.chanakya4code.inkforge.ui.HomeScreen
+import com.chanakya4code.inkforge.ui.MyLevelsScreen
 import com.chanakya4code.inkforge.ui.PipelineDebugScreen
 import com.chanakya4code.inkforge.ui.ProcessingScreen
 import com.chanakya4code.inkforge.ui.SettingsScreen
+import com.chanakya4code.inkforge.ui.components.PhonePowerPanel
 import com.chanakya4code.inkforge.ui.theme.InkForgeAITheme
 import com.chanakya4code.inkforge.vision.AnalysisResult
 import com.chanakya4code.inkforge.vision.BuildResult
@@ -54,13 +61,18 @@ import com.chanakya4code.inkforge.vision.DemoSketchFactory
 import com.chanakya4code.inkforge.vision.LevelAnalyzer
 import com.chanakya4code.inkforge.vision.LevelBuilder
 import com.chanakya4code.inkforge.vision.OcrRuleReader
+import com.chanakya4code.inkforge.vision.PerspectiveWarper
 import com.chanakya4code.inkforge.vision.RuleKeywordMapper
 import com.chanakya4code.inkforge.vision.SetOfMarkOverlay
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,7 +81,9 @@ private enum class AppScreen {
     CAPTURE,
     PROCESSING,
     REVIEW,
+    CORNER_ADJUST,
     DEBUG_PIPELINE,
+    MY_LEVELS,
     PLAY,
     SETTINGS,
     DEBUG_SPIKES,
@@ -109,6 +123,12 @@ class MainActivity : ComponentActivity() {
     private var currentIsDemo by mutableStateOf(false)
     private var rescanCarry by mutableStateOf<RescanCarryOver?>(null)
     private var keepPreviousRules by mutableStateOf(true)
+    private var savedLevels by mutableStateOf<List<SavedLevelSummary>>(emptyList())
+    private var cornerAdjustBitmap by mutableStateOf<Bitmap?>(null)
+    private var micActive by mutableStateOf(false)
+    private var hostResumed by mutableStateOf(false)
+    private var lastSavedBlueprintId: String? = null
+    private val scanSourceFile: File get() = File(cacheDir, "scan_src.jpg")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,24 +146,76 @@ class MainActivity : ComponentActivity() {
             val settings by app.settings.state.collectAsState()
             val aiStatus by app.engineHolder.status.collectAsState()
             val aiTelemetry by app.engineHolder.telemetry.collectAsState()
+            val lightSuggestedTheme by lightSensor.suggestedTheme.collectAsState()
+            val powerSnapshot by app.telemetry.powerSnapshot.collectAsState()
 
             LaunchedEffect(settings) {
                 tiltSensor.sensitivity = settings.tiltSensitivity
                 tiltSensor.invertTilt = settings.invertTilt
                 haptics.enabled = settings.hapticsEnabled
                 app.gameMasterVoice.soundEnabled = settings.soundEnabled
+                app.soundManager.enabled = settings.soundEnabled
+            }
+
+            // Ambient light auto-theme runs only during PLAY when AUTO is enabled (CAPTURE owns lightSensor itself).
+            DisposableEffect(hostResumed, currentScreen, settings.themeMode) {
+                val shouldRunLight = hostResumed &&
+                    currentScreen == AppScreen.PLAY &&
+                    settings.themeMode == ThemeMode.AUTO
+                if (shouldRunLight) {
+                    lightSensor.start()
+                }
+                onDispose {
+                    if (shouldRunLight) {
+                        lightSensor.stop()
+                    }
+                }
+            }
+
+            LaunchedEffect(activeEngine, settings.themeMode, lightSuggestedTheme) {
+                val engine = activeEngine ?: return@LaunchedEffect
+                when (settings.themeMode) {
+                    ThemeMode.AUTO -> engine.applyAutoTheme(lightSuggestedTheme)
+                    ThemeMode.DAY -> engine.applyAutoTheme(Theme.PAPER_DAY)
+                    ThemeMode.NIGHT -> engine.applyAutoTheme(Theme.NEON_NIGHT)
+                }
+            }
+
+            // 1 Hz device telemetry sampling while Play or Settings is visible and foregrounded.
+            LaunchedEffect(hostResumed, currentScreen, settings, micActive) {
+                if (!hostResumed) return@LaunchedEffect
+                if (currentScreen != AppScreen.PLAY && currentScreen != AppScreen.SETTINGS) return@LaunchedEffect
+                while (true) {
+                    val activeSensors = buildSet {
+                        if (tiltSensor.isActive) add("TILT")
+                        if (lightSensor.isActive) add("LIGHT")
+                        if (micActive) add("MIC")
+                        if (haptics.enabled && currentScreen == AppScreen.PLAY) add("HAPTICS")
+                    }
+                    app.telemetry.sampleDevice(
+                        context = this@MainActivity,
+                        ai = app.engineHolder.telemetry.value,
+                        activeSensors = activeSensors,
+                    )
+                    delay(Config.TELEMETRY_PERIOD_MS)
+                }
             }
 
             InkForgeAITheme {
                 BackHandler(enabled = currentScreen != AppScreen.HOME) {
                     when (currentScreen) {
                         AppScreen.DEBUG_PIPELINE -> currentScreen = AppScreen.REVIEW
+                        AppScreen.CORNER_ADJUST -> {
+                            clearCornerAdjustBitmap()
+                            currentScreen = AppScreen.REVIEW
+                        }
                         AppScreen.PROCESSING -> {
                             processingJob?.cancel()
                             currentScreen = AppScreen.CAPTURE
                         }
                         AppScreen.REVIEW -> currentScreen = AppScreen.CAPTURE
                         AppScreen.PLAY -> {
+                            micActive = false
                             activeEngine = null
                             currentScreen = if (currentBuild != null) AppScreen.REVIEW else AppScreen.HOME
                         }
@@ -170,16 +242,62 @@ class MainActivity : ComponentActivity() {
                         },
                         onPlayDemo1 = {
                             clearPipelineState()
-                            activeEngine = GameEngine(SampleLevels.demoLevel1(), haptics, app.telemetry)
+                            activeEngine = GameEngine(
+                                blueprint = SampleLevels.demoLevel1(),
+                                haptics = haptics,
+                                telemetry = app.telemetry,
+                                sound = app.soundManager,
+                            )
                             currentScreen = AppScreen.PLAY
                         },
                         onPlayDemo2 = {
                             clearPipelineState()
-                            activeEngine = GameEngine(SampleLevels.demoLevel2(), haptics, app.telemetry)
+                            activeEngine = GameEngine(
+                                blueprint = SampleLevels.demoLevel2(),
+                                haptics = haptics,
+                                telemetry = app.telemetry,
+                                sound = app.soundManager,
+                            )
                             currentScreen = AppScreen.PLAY
+                        },
+                        onOpenMyLevels = {
+                            lifecycleScope.launch {
+                                savedLevels = withContext(Dispatchers.IO) { app.levelRepository.list() }
+                                currentScreen = AppScreen.MY_LEVELS
+                            }
                         },
                         onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                         onOpenDebugSpikes = { currentScreen = AppScreen.DEBUG_SPIKES },
+                    )
+
+                    AppScreen.MY_LEVELS -> MyLevelsScreen(
+                        levels = savedLevels,
+                        onPlay = { id ->
+                            lifecycleScope.launch {
+                                val bundle = withContext(Dispatchers.IO) { app.levelRepository.load(id) }
+                                if (bundle != null) {
+                                    clearPipelineState()
+                                    activeEngine = GameEngine(
+                                        blueprint = bundle.blueprint,
+                                        haptics = haptics,
+                                        telemetry = app.telemetry,
+                                        wallMaskBitmap = null,
+                                        heroSpriteBitmap = bundle.heroSprite,
+                                        sound = app.soundManager,
+                                    )
+                                    currentScreen = AppScreen.PLAY
+                                }
+                            }
+                        },
+                        onDelete = { id ->
+                            lifecycleScope.launch {
+                                savedLevels = withContext(Dispatchers.IO) {
+                                    app.levelRepository.delete(id)
+                                    app.levelRepository.list()
+                                }
+                            }
+                        },
+                        onBack = { goHome() },
                     )
 
                     AppScreen.SETTINGS -> SettingsScreen(
@@ -229,6 +347,19 @@ class MainActivity : ComponentActivity() {
                                 aiStatusNote = currentAiStatusNote,
                                 isRescan = rescanCarry != null,
                                 keepPreviousRules = keepPreviousRules,
+                                canAdjustCorners = !currentIsDemo && scanSourceFile.isFile,
+                                onAdjustCorners = {
+                                    lifecycleScope.launch {
+                                        val decoded = withContext(Dispatchers.IO) {
+                                            runCatching { BitmapFactory.decodeFile(scanSourceFile.absolutePath) }.getOrNull()
+                                        }
+                                        if (decoded != null) {
+                                            clearCornerAdjustBitmap()
+                                            cornerAdjustBitmap = decoded
+                                            currentScreen = AppScreen.CORNER_ADJUST
+                                        }
+                                    }
+                                },
                                 onToggleKeepPreviousRules = { keep ->
                                     keepPreviousRules = keep
                                     rescanCarry = rescanCarry?.copy(keepPreviousRules = keep)
@@ -267,17 +398,33 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onPlay = {
                                     val carry = rescanCarry
-                                    activeEngine = GameEngine(
-                                        blueprint = build.blueprint,
-                                        haptics = haptics,
-                                        telemetry = app.telemetry,
-                                        wallMaskBitmap = build.wallMaskBitmap,
-                                        heroSpriteBitmap = build.heroSpriteBitmap,
-                                        initialCoins = carry?.coinsCollected ?: 0,
-                                        initialDeaths = carry?.deaths ?: 0,
-                                    )
-                                    rescanCarry = null
-                                    currentScreen = AppScreen.PLAY
+                                    lifecycleScope.launch {
+                                        if (build.blueprint.id != lastSavedBlueprintId) {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    app.levelRepository.save(
+                                                        blueprint = build.blueprint,
+                                                        sourceWarped = analysis.warped,
+                                                        heroSprite = build.heroSpriteBitmap,
+                                                    )
+                                                }.isSuccess
+                                            }
+                                            if (saved) lastSavedBlueprintId = build.blueprint.id
+                                        }
+                                        if (currentScreen != AppScreen.REVIEW) return@launch
+                                        activeEngine = GameEngine(
+                                            blueprint = build.blueprint,
+                                            haptics = haptics,
+                                            telemetry = app.telemetry,
+                                            wallMaskBitmap = build.wallMaskBitmap,
+                                            heroSpriteBitmap = build.heroSpriteBitmap,
+                                            initialCoins = carry?.coinsCollected ?: 0,
+                                            initialDeaths = carry?.deaths ?: 0,
+                                            sound = app.soundManager,
+                                        )
+                                        rescanCarry = null
+                                        currentScreen = AppScreen.PLAY
+                                    }
                                 },
                                 onRescan = {
                                     captureMessage = null
@@ -288,6 +435,25 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             goHome()
+                        }
+                    }
+
+                    AppScreen.CORNER_ADJUST -> {
+                        val srcBmp = cornerAdjustBitmap
+                        if (srcBmp != null && !srcBmp.isRecycled) {
+                            CornerAdjustScreen(
+                                sourceBitmap = srcBmp,
+                                onApply = { quad ->
+                                    cornerAdjustBitmap = null
+                                    startPipeline(srcBmp, isDemo = false, customQuad = quad)
+                                },
+                                onCancel = {
+                                    clearCornerAdjustBitmap()
+                                    currentScreen = AppScreen.REVIEW
+                                },
+                            )
+                        } else {
+                            currentScreen = AppScreen.REVIEW
                         }
                     }
 
@@ -316,6 +482,12 @@ class MainActivity : ComponentActivity() {
                                 aiCompiler = app.aiCompiler,
                                 aiStatus = aiStatus,
                                 forceTouchControls = settings.forceTouchControls,
+                                onMicActiveChanged = { active -> micActive = active },
+                                powerPanelContent = if (settings.showPowerPanel) {
+                                    { PhonePowerPanel(snapshot = powerSnapshot) }
+                                } else {
+                                    null
+                                },
                                 onRescanToFix = {
                                     rescanCarry = RescanCarryOver(
                                         previousRules = selectedRules.ifEmpty { engine.blueprint.rules },
@@ -326,18 +498,21 @@ class MainActivity : ComponentActivity() {
                                         keepPreviousRules = true,
                                     )
                                     keepPreviousRules = true
+                                    micActive = false
                                     activeEngine = null
                                     captureMessage = "Re-scan your updated sketch — progress and last safe spot carry over."
                                     currentScreen = AppScreen.CAPTURE
                                 },
                                 onNewSketch = {
                                     rescanCarry = null
+                                    micActive = false
                                     activeEngine = null
                                     clearPipelineState()
                                     captureMessage = null
                                     currentScreen = AppScreen.CAPTURE
                                 },
                                 onExit = {
+                                    micActive = false
                                     activeEngine = null
                                     currentScreen = if (currentBuild != null) AppScreen.REVIEW else AppScreen.HOME
                                 },
@@ -359,7 +534,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startPipeline(sourceBitmap: Bitmap, isDemo: Boolean) {
+    private fun startPipeline(sourceBitmap: Bitmap, isDemo: Boolean, customQuad: FloatArray? = null) {
         processingJob?.cancel()
         currentIsDemo = isDemo
         processingStep = 0
@@ -368,10 +543,16 @@ class MainActivity : ComponentActivity() {
 
         processingJob = lifecycleScope.launch {
             try {
+                if (!isDemo && customQuad == null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { saveCappedScanSource(sourceBitmap) }
+                    }
+                }
                 processingStep = 1
                 processingDetail = "Finding ink, colour masks & doodles…"
                 val initial = withContext(Dispatchers.Default) {
-                    LevelAnalyzer.analyze(sourceBitmap)
+                    val quad = customQuad ?: PerspectiveWarper.guideQuad(sourceBitmap.width, sourceBitmap.height)
+                    LevelAnalyzer.analyze(sourceBitmap, quad)
                 }
                 // Drop large source bitmap before OCR / AI inference (Part C rule 7).
                 if (!sourceBitmap.isRecycled && sourceBitmap !== initial.warped) {
@@ -421,6 +602,11 @@ class MainActivity : ComponentActivity() {
                 val hazardCount = analysis.core.colorObjects.count {
                     it.type == ObjectType.LAVA || it.type == ObjectType.SPIKE
                 }
+                val fallbackTheme = if (app.settings.state.value.themeMode == ThemeMode.NIGHT) {
+                    Theme.NEON_NIGHT
+                } else {
+                    Theme.PAPER_DAY
+                }
                 val extras = SketchOrchestrator.compileExtras(
                     compiler = app.aiCompiler,
                     markedImage = markedFile,
@@ -428,17 +614,17 @@ class MainActivity : ComponentActivity() {
                     ocrRules = ocrRules.rules,
                     coinCount = coinCount,
                     hazardCount = hazardCount,
-                    fallbackTheme = Theme.PAPER_DAY,
+                    fallbackTheme = fallbackTheme,
                 )
 
                 processingStep = 5
                 processingDetail = "Building physics level…"
                 val carry = rescanCarry
                 val resolvedRescan = carry?.let {
-                    RescanResolver.resolve(it, extras.mergedRules, extras.aiTheme ?: Theme.PAPER_DAY)
+                    RescanResolver.resolve(it, extras.mergedRules, extras.aiTheme ?: fallbackTheme)
                 }
                 val chosenRules = resolvedRescan?.rules ?: extras.mergedRules
-                val chosenTheme = resolvedRescan?.theme ?: (extras.aiTheme ?: Theme.PAPER_DAY)
+                val chosenTheme = resolvedRescan?.theme ?: (extras.aiTheme ?: fallbackTheme)
                 val spawnOverride = resolvedRescan?.overrideSpawnNorm
                 val build = withContext(Dispatchers.Default) {
                     LevelBuilder.build(
@@ -523,7 +709,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun saveCappedScanSource(source: Bitmap) {
+        if (source.isRecycled) return
+        val longSide = max(source.width, source.height).coerceAtLeast(1)
+        val scale = (Config.CANVAS_W.toFloat() / longSide).coerceAtMost(1f)
+        val tw = (source.width * scale).roundToInt().coerceAtLeast(1)
+        val th = (source.height * scale).roundToInt().coerceAtLeast(1)
+        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(source, tw, th, true) else source
+        try {
+            FileOutputStream(scanSourceFile).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+        } finally {
+            if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+        }
+    }
+
+    private fun clearCornerAdjustBitmap() {
+        cornerAdjustBitmap?.takeIf { !it.isRecycled }?.recycle()
+        cornerAdjustBitmap = null
+    }
+
     private fun clearPipelineState() {
+        clearCornerAdjustBitmap()
         currentAnalysis?.recycle()
         currentAnalysis = null
         currentBuild = null
@@ -536,10 +744,12 @@ class MainActivity : ComponentActivity() {
         currentAiMs = null
         currentAiStatusNote = null
         currentRulesSource = "none"
+        lastSavedBlueprintId = null
     }
 
     private fun goHome() {
         processingJob?.cancel()
+        micActive = false
         activeEngine = null
         captureMessage = null
         rescanCarry = null
@@ -549,16 +759,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        hostResumed = true
         updateDisplayRotation()
         tiltSensor.start()
     }
 
     override fun onPause() {
+        hostResumed = false
         tiltSensor.stop()
+        lightSensor.stop()
         super.onPause()
     }
 
     override fun onDestroy() {
+        clearCornerAdjustBitmap()
         ocrReader.close()
         super.onDestroy()
     }
@@ -570,12 +784,13 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private fun updateDisplayRotation() {
-        val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display?.rotation ?: Surface.ROTATION_90
+        val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
         } else {
-            windowManager.defaultDisplay?.rotation ?: Surface.ROTATION_90
+            windowManager.defaultDisplay
         }
-        tiltSensor.displayRotation = rotation
+        tiltSensor.displayRotation = currentDisplay?.rotation ?: Surface.ROTATION_90
+        app.telemetry.updateDisplay(currentDisplay)
     }
 
     private fun applyWindowMode(immersive: Boolean) {

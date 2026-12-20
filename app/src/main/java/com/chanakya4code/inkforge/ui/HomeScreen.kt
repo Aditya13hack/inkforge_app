@@ -40,6 +40,7 @@ fun HomeScreen(
     onPlayDemoSketch: () -> Unit,
     onPlayDemo1: () -> Unit,
     onPlayDemo2: () -> Unit,
+    onOpenMyLevels: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDebugSpikes: () -> Unit,
 ) {
@@ -68,7 +69,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     Text(
-                        text = "OFFLINE • PHASE 3 ON-DEVICE AI",
+                        text = "OFFLINE • ON-DEVICE AI",
                         color = Color(0xFF7CF7FF),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -148,12 +149,15 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    OutlinedButton(onClick = onOpenMyLevels, modifier = Modifier.weight(1f)) {
+                        Text("My Levels", color = Color(0xFFFFE066))
+                    }
                     OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
                         Text("Settings", color = Color(0xFFEAF1FF))
                     }
                     if (isDebuggable) {
                         OutlinedButton(onClick = onOpenDebugSpikes, modifier = Modifier.weight(1f)) {
-                            Text("Debug Spikes", color = Color(0xFFEAF1FF))
+                            Text("Spikes", color = Color(0xFFEAF1FF))
                         }
                     }
                 }

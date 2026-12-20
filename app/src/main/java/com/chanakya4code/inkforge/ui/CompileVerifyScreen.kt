@@ -86,6 +86,8 @@ fun CompileVerifyScreen(
     isRescan: Boolean = false,
     keepPreviousRules: Boolean = true,
     onToggleKeepPreviousRules: (Boolean) -> Unit = {},
+    canAdjustCorners: Boolean = false,
+    onAdjustCorners: () -> Unit = {},
     onCycleCandidate: (candidateId: Int, next: ObjectType) -> Unit,
     onPlaceGoal: (NRect) -> Unit,
     onToggleRule: (Rule) -> Unit,
@@ -409,6 +411,11 @@ fun CompileVerifyScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (canAdjustCorners) {
+                    OutlinedButton(onClick = onAdjustCorners, modifier = Modifier.weight(1f)) {
+                        Text("Corners", color = Color(0xFFFFE066))
+                    }
+                }
                 if (isDebuggable) {
                     OutlinedButton(onClick = onOpenDebug, modifier = Modifier.weight(1f)) {
                         Text("Debug Stages", color = Color(0xFF7CF7FF))

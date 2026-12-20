@@ -1,6 +1,6 @@
 # InkForge AI — Progress Log
 
-Current status: **Phase 3 complete (pending combined Phase 2 + Phase 3 human phone gate)**
+Current status: **Phase 5 complete — hard feature freeze (pending final on-device verification matrix)**
 
 ## Setup Checklist Status
 - [x] Android Studio project exists at `D:\inkforge_app` (`com.chanakya4code.inkforge`, `minSdk 26`, `compileSdk`/`targetSdk 37`)
@@ -11,9 +11,9 @@ Current status: **Phase 3 complete (pending combined Phase 2 + Phase 3 human pho
 - [x] `INKFORGE_MASTER_BLUEPRINT.md` (v2) committed (`564591c`)
 - [x] GitHub remote repo linked and pushed (`https://github.com/Aditya13hack/inkforge_app.git`, branch `main`)
 - [ ] Permanent user env vars `JAVA_HOME`, `ANDROID_HOME`, `platform-tools` on PATH (human optional — Gradle works with session env vars)
-- [ ] Phone connected with USB debugging (`adb devices` currently empty — human action)
-- [ ] `gemma-4-E2B-it.litertlm` downloaded from Hugging Face to `D:\models\` (human action — requires HF account + Gemma terms)
-- [ ] Offline English (India) speech pack installed on phone (human action)
+- [ ] Phone connected with USB debugging for final Phase 4–5 checks (`realme RMX3853IN` previously tested Phase 0–3)
+- [ ] `gemma-4-E2B-it.litertlm` downloaded from Hugging Face to `D:\models\` and pushed to device (human action — requires HF account + Gemma terms)
+- [ ] Offline English (India) speech pack confirmed/installed on phone (human action)
 - [ ] 5 real test drawings photographed into `D:\inkforge_app\test_photos\` (human action)
 
 ## Phase History
@@ -31,6 +31,9 @@ Current status: **Phase 3 complete (pending combined Phase 2 + Phase 3 human pho
 - **Phase 3** — On-device AI layer (`core/Result.kt`, `core/AppSettings.kt`, `Prompts`, `AiJsonParser`, `VoiceKeywordParser`, `MissionComposer`, `SketchAiCompiler`, `FallbackRuleCompiler`, `LiteRtEngineHolder`, `LiteRtGemmaCompiler`, `SketchOrchestrator`, `GameMasterVoice`), `InkForgeApp` warm-up + `onTrimMemory`, `StatusChip`, `SettingsScreen`, full wiring into Capture/Processing/Review/Play, and 4 new JVM test suites (24 `AiJsonParser` cases + voice/validator + `SetOfMarkOverlay` + `SketchOrchestrator`). Total **72 / 72** passed; zero compiler warnings; merged manifest verified no `INTERNET` permission.
   - Verified on `realme RMX3853IN` (Android 16, fallback mode without Gemma file): Demo Sketch (CV + OCR + Play) worked; real drawing (floor + `MOON`) built a playable floor with rule chips; blank page threw error and blocked play; low-light warning worked.
   - Note: AI labelling accuracy/timings with pushed `gemma-4-E2B-it.litertlm` and explicit `ROTATION_90`/`ROTATION_270` check remain on the final phone matrix.
+- **Phase 4** — Voice Director (`VoiceInput`, `VoiceDirector` hold-to-talk + typed dialog), Rescan-to-fix (`RescanCarryOver`, `RescanResolver`), rule-based `AdaptiveDirector`, `ResultScreen`, and 3 new JVM test suites (`AdaptiveDirectorTest`, `GameCommandApplicationTest`, `RescanCarryOverTest`). Total **77 / 77** passed (`6e5ad7e`).
+- **Phase 5 (hard feature freeze)** — Real-only `TelemetryMonitor` (`PowerSnapshot` with FPS, worst frame ms, display Hz, AI backend/task/ms, battery %, battery temp, thermal status, JVM/native heap, active sensors), collapsible `PhonePowerPanel` with clipboard export, `AmbientLightManager` hysteresis auto-theme (`AUTO | DAY | NIGHT`) wired in `MainActivity`, procedural 16-bit mono WAV SFX (`SoundManager` + `SoundPool`), 2-layer tilt parallax + pre-baked `NEON_NIGHT` blur glow (`Renderer`), deterministic flood-fill sprite colouriser (`SpriteCutter.colorizeEnclosedRegions`), file-based `LevelRepository` + `MyLevelsScreen` (autosave on Review → Play), `CornerAdjustScreen` 4-corner perspective handle adjuster (capped `cacheDir/scan_src.jpg`), `README.md`, updated `VERIFIED_APIS.md`/`PROGRESS.md`/`TEST_LOG.md`, and 4 new JVM test suites (`LightThemeHysteresisTest`, `SoundWavBuilderTest`, `LevelRepositoryTest`, `SpriteColorizerTest`). Total **83 / 83** passed across 28 suites; `app-debug.apk` **52.27 MB**; merged manifest verified `INTERNET=False`, `ACCESS_NETWORK_STATE=False`.
+  - Pending device checks (documented honestly, not claimed): Phase 4–5 features on phone, Gemma model-present GPU/CPU timings, Airplane-mode end-to-end test, voice commands, rescan-to-fix, 10-min play soak, explicit `ROTATION_90`/`ROTATION_270` clockwise tilt confirmation, and 5 real drawings matrix.
 
 ## Config.kt Tuning Log
 - Initial values copied verbatim from Blueprint v2 Part E5 (no tuning changes yet).

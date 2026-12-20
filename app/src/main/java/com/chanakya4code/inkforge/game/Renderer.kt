@@ -1,5 +1,6 @@
 package com.chanakya4code.inkforge.game
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -11,6 +12,7 @@ import com.chanakya4code.inkforge.core.Config
 import com.chanakya4code.inkforge.domain.GamePhase
 import com.chanakya4code.inkforge.domain.ObjectType
 import com.chanakya4code.inkforge.domain.Theme
+import java.nio.ByteBuffer
 import kotlin.math.sin
 
 private data class Palette(
@@ -37,6 +39,8 @@ class Renderer {
     private val rectF = RectF()
     private var cachedNightShaderHeight = -1f
     private var nightGradient: Shader? = null
+    private var cachedGlowSource: Bitmap? = null
+    private var cachedGlowBitmap: Bitmap? = null
 
     private val dayPalette = Palette(
         bgTop = Color.parseColor("#F6F1E4"),
@@ -76,6 +80,7 @@ class Renderer {
         val palette = if (engine.theme == Theme.NEON_NIGHT) nightPalette else dayPalette
 
         drawBackground(canvas, w, h, engine.theme, palette)
+        drawParallaxLayers(canvas, vp, engine.tiltInput, engine.theme, palette)
         drawWalls(canvas, engine, vp, palette)
         drawObjects(canvas, engine, vp, palette)
         drawCheckpoints(canvas, engine, vp, palette)
@@ -103,12 +108,50 @@ class Renderer {
         }
     }
 
+    private fun drawParallaxLayers(canvas: Canvas, vp: ScreenViewport, tilt: Float, theme: Theme, p: Palette) {
+        val layer1Offset = tilt * 10f
+        val layer2Offset = tilt * 20f
+        paint.style = Paint.Style.FILL
+        paint.color = if (theme == Theme.NEON_NIGHT) {
+            Color.argb(26, 124, 247, 255)
+        } else {
+            Color.argb(18, 31, 27, 22)
+        }
+        val step1 = vp.screenW / 6f
+        for (i in -1..6) {
+            val cx = i * step1 + layer1Offset
+            canvas.drawCircle(cx, vp.screenH * 0.28f, vp.screenH * 0.10f, paint)
+        }
+        paint.color = if (theme == Theme.NEON_NIGHT) {
+            Color.argb(22, 210, 107, 255)
+        } else {
+            Color.argb(14, Color.red(p.goal), Color.green(p.goal), Color.blue(p.goal))
+        }
+        val step2 = vp.screenW / 4f
+        for (i in -1..4) {
+            val x = i * step2 + layer2Offset
+            canvas.drawRect(x, vp.screenH * 0.72f, x + step2 * 0.45f, vp.screenH, paint)
+        }
+    }
+
     private fun drawWalls(canvas: Canvas, engine: GameEngine, vp: ScreenViewport, p: Palette) {
         val mask = engine.wallMaskBitmap
         if (mask != null && !mask.isRecycled) {
             val topLeft = CoordinateMapper.worldToScreen(0f, Config.WORLD_H_M, vp)
             val botRight = CoordinateMapper.worldToScreen(Config.WORLD_W_M, 0f, vp)
             rectF.set(topLeft.x, topLeft.y, botRight.x, botRight.y)
+
+            // Pre-baked NEON_NIGHT glow (downscaled 640x360, 3 box-blur passes radius 6 — zero per-frame blur).
+            if (engine.theme == Theme.NEON_NIGHT) {
+                val glow = obtainGlowBitmap(mask)
+                if (glow != null && !glow.isRecycled) {
+                    paint.style = Paint.Style.FILL
+                    paint.color = Color.argb(102, Color.red(p.ink), Color.green(p.ink), Color.blue(p.ink))
+                    paint.isFilterBitmap = true
+                    canvas.drawBitmap(glow, null, rectF, paint)
+                }
+            }
+
             paint.style = Paint.Style.FILL
             paint.color = p.ink
             paint.isFilterBitmap = true
@@ -122,6 +165,66 @@ class Renderer {
             val wr = CoordinateMapper.nToWorldRect(nRect)
             toScreenRect(wr, vp, rectF)
             canvas.drawRect(rectF, paint)
+        }
+    }
+
+    private fun obtainGlowBitmap(sourceMask: Bitmap): Bitmap? {
+        if (cachedGlowSource === sourceMask && cachedGlowBitmap != null && !cachedGlowBitmap!!.isRecycled) {
+            return cachedGlowBitmap
+        }
+        return runCatching {
+            val gw = 640
+            val gh = 360
+            val small = Bitmap.createScaledBitmap(sourceMask, gw, gh, true)
+            val buf = ByteBuffer.allocate(gw * gh)
+            small.copyPixelsToBuffer(buf)
+            small.recycle()
+            val cur = buf.array()
+            val tmp = ByteArray(gw * gh)
+            // 3 separable box-blur passes with radius 6 (Part J5).
+            repeat(3) {
+                boxBlurH(cur, tmp, gw, gh, 6)
+                boxBlurV(tmp, cur, gw, gh, 6)
+            }
+            val glow = Bitmap.createBitmap(gw, gh, Bitmap.Config.ALPHA_8)
+            glow.copyPixelsFromBuffer(ByteBuffer.wrap(cur))
+            cachedGlowSource = sourceMask
+            cachedGlowBitmap?.recycle()
+            cachedGlowBitmap = glow
+            glow
+        }.getOrNull()
+    }
+
+    private fun boxBlurH(src: ByteArray, dst: ByteArray, w: Int, h: Int, r: Int) {
+        val diam = r * 2 + 1
+        for (y in 0 until h) {
+            val off = y * w
+            var sum = 0
+            for (dx in -r..r) {
+                sum += src[off + dx.coerceIn(0, w - 1)].toInt() and 0xFF
+            }
+            for (x in 0 until w) {
+                dst[off + x] = (sum / diam).toByte()
+                val removeX = (x - r).coerceIn(0, w - 1)
+                val addX = (x + r + 1).coerceIn(0, w - 1)
+                sum += (src[off + addX].toInt() and 0xFF) - (src[off + removeX].toInt() and 0xFF)
+            }
+        }
+    }
+
+    private fun boxBlurV(src: ByteArray, dst: ByteArray, w: Int, h: Int, r: Int) {
+        val diam = r * 2 + 1
+        for (x in 0 until w) {
+            var sum = 0
+            for (dy in -r..r) {
+                sum += src[dy.coerceIn(0, h - 1) * w + x].toInt() and 0xFF
+            }
+            for (y in 0 until h) {
+                dst[y * w + x] = (sum / diam).toByte()
+                val removeY = (y - r).coerceIn(0, h - 1)
+                val addY = (y + r + 1).coerceIn(0, h - 1)
+                sum += (src[addY * w + x].toInt() and 0xFF) - (src[removeY * w + x].toInt() and 0xFF)
+            }
         }
     }
 

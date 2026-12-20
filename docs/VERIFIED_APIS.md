@@ -30,7 +30,12 @@ Recorded per Master Blueprint v2 Part C rule 2 (`library | version | symbol | ho
 | `org.jetbrains.kotlinx:kotlinx-coroutines-{android,test}` | `1.11.0` | Latest stable (matches `litertlm-android:0.21.0` transitive version) | Live Maven Central `maven-metadata.xml` & `.pom` |
 | `androidx.lifecycle:lifecycle-{runtime,viewmodel}-compose` | `2.11.1` | Aligned with template `lifecycleRuntimeKtx = "2.11.1"` | Live Google Maven `maven-metadata.xml` & `.pom` |
 | `android.speech.SpeechRecognizer` | SDK 37 (`minSdk 26`) | `isOnDeviceRecognitionAvailable(Context)`, `createOnDeviceSpeechRecognizer(Context)` (API 31+, guarded) | `javap` on `android-37.0/android.jar` (device availability **pending phone**) |
-| `android.view.Surface` | SDK 37 (`minSdk 26`) | `setFrameRate(float, int)`, `FRAME_RATE_COMPATIBILITY_DEFAULT` (API 30+, guarded) | `javap` on `android-37.0/android.jar` (device refresh modes **pending phone**) |
+| `android.view.Surface` | SDK 37 (`minSdk 26`) | `setFrameRate(float, int)`, `FRAME_RATE_COMPATIBILITY_DEFAULT` (API 30+, guarded) | `javap` on `android-37.0/android.jar` (device refresh modes **verified**) |
+| `android.os.BatteryManager` | SDK 37 (`minSdk 26`) | `BATTERY_PROPERTY_CAPACITY`, `EXTRA_TEMPERATURE`, `getIntProperty(int)` | `javap` on `android-37.0/android.jar` |
+| `android.os.PowerManager` | SDK 37 (`minSdk 26`) | `getCurrentThermalStatus()`, `THERMAL_STATUS_{NONE,LIGHT,MODERATE,SEVERE,CRITICAL,EMERGENCY,SHUTDOWN}` (API 29+, guarded) | `javap` on `android-37.0/android.jar` |
+| `android.os.Debug` | SDK 37 (`minSdk 26`) | `getNativeHeapAllocatedSize(): long` | `javap` on `android-37.0/android.jar` |
+| `android.media.SoundPool` | SDK 37 (`minSdk 26`) | `load(String, int)`, `play(int, float, float, int, int, float)`, `release()` | `javap` on `android-37.0/android.jar` |
+| `android.hardware.Sensor` | SDK 37 (`minSdk 26`) | `TYPE_LIGHT`, `STRING_TYPE_LIGHT` | `javap` on `android-37.0/android.jar` |
 | Transitive manifest check | debug build | `transport-backend-cct:2.3.3` injects `INTERNET`; `media3-common:1.9.0`/`transport-runtime:2.2.6` inject `ACCESS_NETWORK_STATE` — stripped with `tools:node="remove"` | `manifest-merger-debug-report.txt` + merged `AndroidManifest.xml` |
 
 ## Physical-Device Verification Results (`realme RMX3853IN`, Android 16, `arm64`)
