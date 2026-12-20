@@ -1,0 +1,27 @@
+# InkForge AI — Progress Log
+
+Current status: **Phase 0 complete (pending human phone gate)**
+
+## Setup Checklist Status
+- [x] Android Studio project exists at `D:\inkforge_app` (`com.chanakya4code.inkforge`, `minSdk 26`, `compileSdk`/`targetSdk 37`)
+- [x] Gradle verified via `.\gradlew.bat -v` (Gradle 9.6.0, JBR Java 25.0.4.1)
+- [x] `.gitignore` updated (`*.litertlm`, `*.task`, `*.bin`, `*.gguf`, `*.tflite`, `.env`, `build/`, `.gradle/`, `test_photos/`)
+- [x] `docs/` and `test_photos/` created
+- [x] `git init`, fresh template committed (`242291b`), branch `main`
+- [x] `INKFORGE_MASTER_BLUEPRINT.md` (v2) committed (`564591c`)
+- [ ] GitHub remote repo created and pushed (human action)
+- [ ] Permanent user env vars `JAVA_HOME`, `ANDROID_HOME`, `platform-tools` on PATH (human optional — Gradle works with session env vars)
+- [ ] Phone connected with USB debugging (`adb devices` currently empty — human action)
+- [ ] `gemma-4-E2B-it.litertlm` downloaded from Hugging Face to `D:\models\` (human action — requires HF account + Gemma terms)
+- [ ] Offline English (India) speech pack installed on phone (human action)
+- [ ] 5 real test drawings photographed into `D:\inkforge_app\test_photos\` (human action)
+
+## Phase History
+- **Phase 0** — Toolchain, dependencies, manifest, API verification, docs, `Config.kt`, `Log.kt`, `Enums.kt`, `SpikeAJBox2dTest`, `DebugSpikeScreen` (Spikes B–E).
+  - Upgraded `kotlin` from template `2.2.10` to `2.4.21` (and `kotlinx-serialization-json` `1.9.0` → `1.13.0`) after observing the exact Kotlin `2.4.0` vs `2.2.0` metadata error from `litertlm-android:0.21.0`.
+  - Discovered `litertlm-android:0.21.0` `Message` has no `.text` property; implemented `extractMessageText` using `message.contents.contents` (`Content.Text.text`) with `toString()` fallback.
+  - Discovered `transport-backend-cct:2.3.3` (transitive from ML Kit) injected `android.permission.INTERNET` and `media3-common`/`transport-runtime` injected `ACCESS_NETWORK_STATE` into the merged manifest; stripped both with `tools:node="remove"` and verified clean merged manifest.
+  - Pending human gate: connect phone, install `app-debug.apk`, press Spikes B–E (and push model before re-running Spike C), send results, reply `CONTINUE`.
+
+## Config.kt Tuning Log
+- Initial values copied verbatim from Blueprint v2 Part E5 (no tuning changes yet).
