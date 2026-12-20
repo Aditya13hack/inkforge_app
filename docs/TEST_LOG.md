@@ -30,13 +30,14 @@ Date: `2026-12-20`
 | `SketchOrchestratorTest` | 3 | 3 | 0 |
 | `SoundWavBuilderTest` | 1 | 1 | 0 |
 | `SpawnFinderTest` | 1 | 1 | 0 |
+| `SpeechFallbackPlannerTest` | 3 | 3 | 0 |
 | `SpikeAJBox2dTest` | 1 | 1 | 0 |
 | `SpriteColorizerTest` | 1 | 1 | 0 |
 | `TiltMapperTest` | 2 | 2 | 0 |
 | `TriggerSystemTest` | 5 | 5 | 0 |
 | `VoiceKeywordParserAndToolValidatorTest` | 2 | 2 | 0 |
 | `WallRectBuilderTest` | 3 | 3 | 0 |
-| **Total (Phase 5)** | **83** | **83** | **0** |
+| **Total (Phase 5 + device fixes)** | **86** | **86** | **0** |
 
 ## Manual matrix (Part L2)
 | # | Scenario | Result | Notes |
@@ -72,9 +73,10 @@ Date: `2026-12-20`
 | AI sketch ms (first vs warm) | pending | |
 | AI voice ms | pending | |
 | First-load model ms | pending | |
-| Average FPS / worst frame ms | pending | |
-| Measured refresh rate | pending | |
-| Battery % / temp / thermal (10 min soak) | pending | |
+| `Average FPS / worst frame ms` | **120 FPS / 142.7 ms** (spike) | Phone Power Panel (`realme RMX3853IN`) |
+| `Measured refresh rate` | **120 / 120 Hz** | Phone Power Panel (`realme RMX3853IN`) |
+| `Battery % / temp / thermal` | **39% / 32.5°C / NONE** (short session; 10-min soak pending) | Phone Power Panel (`realme RMX3853IN`) |
+| `Heap (JVM / Native)` | **JVM 29–48 MB (fluctuating) / Native 40.3 MB** | Phone Power Panel (`realme RMX3853IN`) |
 
 ## Phase 0 Device Spikes (`realme RMX3853IN`)
 | Spike | Result | Measured Output |
@@ -89,4 +91,7 @@ Date: `2026-12-20`
 ## Known issues
 - Phase 1 crash found on device (`GameEngine.<init>` called `buildSnapshot()` before `phase`/`theme` initialized) — fixed and covered by `GameEngineTest`.
 - Phase 2–3 quick device check (`realme RMX3853IN`, model absent fallback): Demo Sketch (CV + OCR + Play) worked with all functions; real drawing (floor + `MOON` top strip) built a playable floor with ball hero and rule chips; blank page showed error and blocked Play; low-light warning worked.
-- Pending: Phase 4–5 device verification (Power Panel snapshot, `SoundPool` SFX, ambient light auto-theme, `My Levels`, `Corners`, Voice Director, Rescan-to-fix, 10-min soak), LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, real-drawing obstacles + label accuracy ratio, Debug Stages `cv`/`ocr` timings, and explicit separate verification of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270`.
+- Phase 4–5 device feedback (`realme RMX3853IN`): Power Panel, Sound SFX, Auto light theme, My Levels, Corners, Typed commands, Result screen, Rescan all reported working; **two bugs found and fixed**:
+  1. `ROTATION_90` ↔ `ROTATION_270` (180° landscape flip) does not fire `onConfigurationChanged`, leaving `tiltSensor.displayRotation` stale — fixed with `DisplayManager.DisplayListener` in `MainActivity`.
+  2. `VoiceInput` hardcoded `"en-IN"` and did not fall back when on-device recognition returned a locale/service error — fixed with `SpeechFallbackPlanner` (device locale → default → system recognizer w/ `EXTRA_PREFER_OFFLINE`), descriptive errors, and tap-or-hold MIC handling in `GamePlayScreen`.
+- Pending: re-test Mic + 180° tilt fix on phone, push `gemma-4-E2B-it.litertlm` for model-present GPU/CPU timings, Airplane-mode end-to-end run, 5 real drawings matrix, Debug Stages `cv`/`ocr` timings, and 10-min play soak.

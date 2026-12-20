@@ -3,6 +3,7 @@ package com.chanakya4code.inkforge.ui
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -329,12 +330,20 @@ fun GamePlayScreen(
                                     micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     waitForUpOrCancellation()
                                 } else {
-                                    micHolding = true
-                                    onMicActiveChanged(true)
-                                    partialTranscript = "Listening (${voiceInput.modeLabel()})…"
-                                    voiceInput.startListening()
-                                    waitForUpOrCancellation()
-                                    voiceInput.stopListening()
+                                    if (voiceInput.isListening) {
+                                        voiceInput.stopListening()
+                                        waitForUpOrCancellation()
+                                    } else {
+                                        micHolding = true
+                                        onMicActiveChanged(true)
+                                        val downMs = SystemClock.elapsedRealtime()
+                                        voiceInput.startListening()
+                                        waitForUpOrCancellation()
+                                        // Quick tap stays open until silence/end-of-speech; hold >= 400 ms behaves as push-to-talk.
+                                        if (SystemClock.elapsedRealtime() - downMs >= 400L) {
+                                            voiceInput.stopListening()
+                                        }
+                                    }
                                 }
                             }
                         },

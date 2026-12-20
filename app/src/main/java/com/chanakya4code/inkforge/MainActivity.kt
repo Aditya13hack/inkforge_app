@@ -4,8 +4,12 @@ import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -129,6 +133,17 @@ class MainActivity : ComponentActivity() {
     private var hostResumed by mutableStateOf(false)
     private var lastSavedBlueprintId: String? = null
     private val scanSourceFile: File get() = File(cacheDir, "scan_src.jpg")
+    private val displayManager by lazy { getSystemService(DisplayManager::class.java) }
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            val activeDisplayId = currentDisplayOrNull()?.displayId ?: Display.DEFAULT_DISPLAY
+            if (displayId == activeDisplayId) {
+                updateDisplayRotation()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -761,11 +776,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hostResumed = true
         updateDisplayRotation()
+        // Needed because ROTATION_90 <-> ROTATION_270 does NOT fire onConfigurationChanged.
+        displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         tiltSensor.start()
     }
 
     override fun onPause() {
         hostResumed = false
+        displayManager?.unregisterDisplayListener(displayListener)
         tiltSensor.stop()
         lightSensor.stop()
         super.onPause()
@@ -783,13 +801,19 @@ class MainActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
+    private fun currentDisplayOrNull(): Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        display
+    } else {
+        windowManager.defaultDisplay
+    }
+
     private fun updateDisplayRotation() {
-        val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display
-        } else {
-            windowManager.defaultDisplay
+        val currentDisplay = currentDisplayOrNull()
+        val rotation = currentDisplay?.rotation ?: Surface.ROTATION_90
+        if (rotation != tiltSensor.displayRotation) {
+            InkLog.i("Tilt", "Display rotation changed: ${tiltSensor.displayRotation} -> $rotation")
         }
-        tiltSensor.displayRotation = currentDisplay?.rotation ?: Surface.ROTATION_90
+        tiltSensor.displayRotation = rotation
         app.telemetry.updateDisplay(currentDisplay)
     }
 
