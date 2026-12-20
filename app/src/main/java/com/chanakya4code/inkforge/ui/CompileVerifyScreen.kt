@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -82,6 +83,9 @@ fun CompileVerifyScreen(
     isDemo: Boolean,
     isDebuggable: Boolean,
     aiStatusNote: String? = null,
+    isRescan: Boolean = false,
+    keepPreviousRules: Boolean = true,
+    onToggleKeepPreviousRules: (Boolean) -> Unit = {},
     onCycleCandidate: (candidateId: Int, next: ObjectType) -> Unit,
     onPlaceGoal: (NRect) -> Unit,
     onToggleRule: (Rule) -> Unit,
@@ -318,6 +322,22 @@ fun CompileVerifyScreen(
             }
 
             // Rule toggles.
+            if (isRescan) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Checkbox(
+                        checked = keepPreviousRules,
+                        onCheckedChange = onToggleKeepPreviousRules,
+                    )
+                    Text(
+                        text = "Keep previous rules if strip empty",
+                        color = Color(0xFFEAF1FF),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
             Text("Rules:", color = Color(0xFF9EB0CC), style = MaterialTheme.typography.labelSmall)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

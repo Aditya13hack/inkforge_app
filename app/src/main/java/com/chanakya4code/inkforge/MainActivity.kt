@@ -33,6 +33,8 @@ import com.chanakya4code.inkforge.domain.ObjectType
 import com.chanakya4code.inkforge.domain.Rule
 import com.chanakya4code.inkforge.domain.Theme
 import com.chanakya4code.inkforge.game.GameEngine
+import com.chanakya4code.inkforge.game.RescanCarryOver
+import com.chanakya4code.inkforge.game.RescanResolver
 import com.chanakya4code.inkforge.game.SampleLevels
 import com.chanakya4code.inkforge.sensors.AmbientLightManager
 import com.chanakya4code.inkforge.sensors.TiltSensorManager
@@ -105,6 +107,8 @@ class MainActivity : ComponentActivity() {
     private var currentAiStatusNote by mutableStateOf<String?>(null)
     private var currentRulesSource by mutableStateOf("none")
     private var currentIsDemo by mutableStateOf(false)
+    private var rescanCarry by mutableStateOf<RescanCarryOver?>(null)
+    private var keepPreviousRules by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -223,6 +227,17 @@ class MainActivity : ComponentActivity() {
                                 isDemo = currentIsDemo,
                                 isDebuggable = isDebuggable,
                                 aiStatusNote = currentAiStatusNote,
+                                isRescan = rescanCarry != null,
+                                keepPreviousRules = keepPreviousRules,
+                                onToggleKeepPreviousRules = { keep ->
+                                    keepPreviousRules = keep
+                                    rescanCarry = rescanCarry?.copy(keepPreviousRules = keep)
+                                    val carry = rescanCarry
+                                    if (carry != null && analysis.rulesOcr.rules.isEmpty()) {
+                                        selectedRules = if (keep) carry.previousRules else emptyList()
+                                    }
+                                    rebuildFromReview()
+                                },
                                 onCycleCandidate = { candId, nextType ->
                                     candidateLabels = candidateLabels.toMutableMap().apply {
                                         put(candId, CandidateLabel(nextType, confidence = 1f, source = LabelSource.USER))
@@ -251,13 +266,17 @@ class MainActivity : ComponentActivity() {
                                     rebuildFromReview()
                                 },
                                 onPlay = {
+                                    val carry = rescanCarry
                                     activeEngine = GameEngine(
                                         blueprint = build.blueprint,
                                         haptics = haptics,
                                         telemetry = app.telemetry,
                                         wallMaskBitmap = build.wallMaskBitmap,
                                         heroSpriteBitmap = build.heroSpriteBitmap,
+                                        initialCoins = carry?.coinsCollected ?: 0,
+                                        initialDeaths = carry?.deaths ?: 0,
                                     )
+                                    rescanCarry = null
                                     currentScreen = AppScreen.PLAY
                                 },
                                 onRescan = {
@@ -294,7 +313,30 @@ class MainActivity : ComponentActivity() {
                                 engine = engine,
                                 tiltSensor = tiltSensor,
                                 gameMasterVoice = app.gameMasterVoice,
+                                aiCompiler = app.aiCompiler,
+                                aiStatus = aiStatus,
                                 forceTouchControls = settings.forceTouchControls,
+                                onRescanToFix = {
+                                    rescanCarry = RescanCarryOver(
+                                        previousRules = selectedRules.ifEmpty { engine.blueprint.rules },
+                                        themeOverride = if (engine.themeOverridden) engine.theme else null,
+                                        coinsCollected = engine.coinsCollected,
+                                        deaths = engine.deaths,
+                                        lastGroundedNorm = engine.lastGroundedNorm(),
+                                        keepPreviousRules = true,
+                                    )
+                                    keepPreviousRules = true
+                                    activeEngine = null
+                                    captureMessage = "Re-scan your updated sketch — progress and last safe spot carry over."
+                                    currentScreen = AppScreen.CAPTURE
+                                },
+                                onNewSketch = {
+                                    rescanCarry = null
+                                    activeEngine = null
+                                    clearPipelineState()
+                                    captureMessage = null
+                                    currentScreen = AppScreen.CAPTURE
+                                },
                                 onExit = {
                                     activeEngine = null
                                     currentScreen = if (currentBuild != null) AppScreen.REVIEW else AppScreen.HOME
@@ -391,12 +433,18 @@ class MainActivity : ComponentActivity() {
 
                 processingStep = 5
                 processingDetail = "Building physics level…"
-                val chosenTheme = extras.aiTheme ?: Theme.PAPER_DAY
+                val carry = rescanCarry
+                val resolvedRescan = carry?.let {
+                    RescanResolver.resolve(it, extras.mergedRules, extras.aiTheme ?: Theme.PAPER_DAY)
+                }
+                val chosenRules = resolvedRescan?.rules ?: extras.mergedRules
+                val chosenTheme = resolvedRescan?.theme ?: (extras.aiTheme ?: Theme.PAPER_DAY)
+                val spawnOverride = resolvedRescan?.overrideSpawnNorm
                 val build = withContext(Dispatchers.Default) {
                     LevelBuilder.build(
                         analysis = analysis,
                         candidateLabels = extras.candidateLabels,
-                        rules = extras.mergedRules,
+                        rules = chosenRules,
                         theme = chosenTheme,
                         heroPower = extras.heroPower,
                         manualGoal = null,
@@ -405,6 +453,7 @@ class MainActivity : ComponentActivity() {
                         aiUsed = extras.aiUsed,
                         aiMs = extras.aiMs,
                         aiUnavailable = !extras.aiUsed,
+                        overrideSpawnNorm = spawnOverride,
                     )
                 }
 
@@ -419,7 +468,7 @@ class MainActivity : ComponentActivity() {
                 currentAnalysis = analysis
                 currentBuild = build
                 candidateLabels = extras.candidateLabels
-                selectedRules = extras.mergedRules
+                selectedRules = chosenRules
                 selectedTheme = chosenTheme
                 selectedHeroPower = extras.heroPower
                 manualGoal = null
@@ -452,6 +501,7 @@ class MainActivity : ComponentActivity() {
 
     private fun rebuildFromReview() {
         val analysis = currentAnalysis ?: return
+        val spawnOverride = rescanCarry?.lastGroundedNorm
         lifecycleScope.launch {
             val rebuilt = withContext(Dispatchers.Default) {
                 LevelBuilder.build(
@@ -466,6 +516,7 @@ class MainActivity : ComponentActivity() {
                     aiUsed = currentAiUsed,
                     aiMs = currentAiMs,
                     aiUnavailable = !currentAiUsed,
+                    overrideSpawnNorm = spawnOverride,
                 )
             }
             currentBuild = rebuilt
@@ -491,6 +542,7 @@ class MainActivity : ComponentActivity() {
         processingJob?.cancel()
         activeEngine = null
         captureMessage = null
+        rescanCarry = null
         clearPipelineState()
         currentScreen = AppScreen.HOME
     }

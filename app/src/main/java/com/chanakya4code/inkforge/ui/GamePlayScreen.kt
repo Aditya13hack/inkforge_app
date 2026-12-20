@@ -1,6 +1,10 @@
 package com.chanakya4code.inkforge.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,12 +20,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,18 +47,25 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.chanakya4code.inkforge.ai.GameMasterVoice
+import com.chanakya4code.inkforge.ai.SketchAiCompiler
+import com.chanakya4code.inkforge.ai.VoiceDirector
+import com.chanakya4code.inkforge.ai.VoiceInput
+import com.chanakya4code.inkforge.core.AiStatus
 import com.chanakya4code.inkforge.domain.GamePhase
 import com.chanakya4code.inkforge.game.GameEngine
 import com.chanakya4code.inkforge.game.GameSurfaceView
 import com.chanakya4code.inkforge.game.Renderer
 import com.chanakya4code.inkforge.sensors.TiltSensorManager
+import kotlinx.coroutines.launch
 
 /**
- * Full-screen landscape gameplay host binding [GameSurfaceView], HUD, touch fallback, captions, and result card.
+ * Full-screen landscape gameplay host binding [GameSurfaceView], Voice Director (hold-to-talk + typed),
+ * touch fallback, captions, Rescan-to-fix, ResultScreen, and optional Power Panel slot.
  */
 @Composable
 fun GamePlayScreen(
@@ -58,11 +73,18 @@ fun GamePlayScreen(
     engine: GameEngine,
     tiltSensor: TiltSensorManager,
     gameMasterVoice: GameMasterVoice? = null,
+    aiCompiler: SketchAiCompiler? = null,
+    aiStatus: AiStatus = AiStatus.MODEL_MISSING,
     forceTouchControls: Boolean = false,
+    onRescanToFix: () -> Unit = {},
+    onNewSketch: () -> Unit = {},
+    onMicActiveChanged: (Boolean) -> Unit = {},
+    powerPanelContent: (@Composable () -> Unit)? = null,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val snapshot by engine.snapshot.collectAsState()
 
     var showTouchControls by remember(forceTouchControls) {
@@ -71,8 +93,64 @@ fun GamePlayScreen(
     var leftHeld by remember { mutableStateOf(false) }
     var rightHeld by remember { mutableStateOf(false) }
     var renderError by remember { mutableStateOf<String?>(null) }
-    var prevDeaths by remember(engine) { mutableStateOf(0) }
+    var prevDeaths by remember(engine) { mutableStateOf(snapshot.deaths) }
     var prevPhase by remember(engine) { mutableStateOf(GamePhase.PLAYING) }
+
+    var partialTranscript by remember { mutableStateOf<String?>(null) }
+    var micHolding by remember { mutableStateOf(false) }
+    var showTypedDialog by remember { mutableStateOf(false) }
+    var typedInput by remember { mutableStateOf("") }
+    var hasMicPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    fun dispatchTranscript(transcript: String) {
+        partialTranscript = null
+        val compiler = aiCompiler ?: return
+        scope.launch {
+            val result = VoiceDirector.handleTranscript(transcript, aiStatus, compiler)
+            result.commands.forEach { cmd -> engine.enqueue(cmd) }
+            engine.showCaption(result.hudSummary, 3.2f)
+        }
+    }
+
+    val voiceInput = remember(engine) {
+        VoiceInput(
+            context = context,
+            onPartial = { text -> partialTranscript = text },
+            onFinal = { text ->
+                micHolding = false
+                onMicActiveChanged(false)
+                dispatchTranscript(text)
+            },
+            onError = { err ->
+                micHolding = false
+                onMicActiveChanged(false)
+                partialTranscript = null
+                engine.showCaption(err, 3.0f)
+            },
+        )
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasMicPermission = granted
+        if (!granted) {
+            engine.showCaption("Mic permission denied — use typed box.", 3.0f)
+            showTypedDialog = true
+        }
+    }
+
+    DisposableEffect(voiceInput) {
+        onDispose {
+            onMicActiveChanged(false)
+            voiceInput.destroy()
+        }
+    }
 
     LaunchedEffect(engine, gameMasterVoice) {
         gameMasterVoice?.onCaption = { text -> engine.showCaption(text, 3.2f) }
@@ -102,20 +180,6 @@ fun GamePlayScreen(
         )
     }
 
-    // Feed tilt or touch fallback into the engine on a lightweight frame ticker via Choreographer-free hook.
-    DisposableEffect(leftHeld, rightHeld, showTouchControls) {
-        val touchTilt = when {
-            rightHeld && !leftHeld -> 1f
-            leftHeld && !rightHeld -> -1f
-            else -> 0f
-        }
-        if (showTouchControls) {
-            engine.tiltInput = touchTilt
-        }
-        onDispose { }
-    }
-
-    // Lifecycle-safe pause/resume for the render thread.
     DisposableEffect(lifecycleOwner, surfaceView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -131,7 +195,6 @@ fun GamePlayScreen(
         }
     }
 
-    // Push live sensor tilt while touch buttons aren't overriding.
     DisposableEffect(tiltSensor, engine, showTouchControls, leftHeld, rightHeld) {
         val feeder = Thread({
             while (!Thread.currentThread().isInterrupted) {
@@ -153,10 +216,7 @@ fun GamePlayScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { surfaceView },
-            modifier = Modifier.fillMaxSize(),
-        )
+        AndroidView(factory = { surfaceView }, modifier = Modifier.fillMaxSize())
 
         // Full-screen tap-to-jump layer sits above SurfaceView and below HUD/touch buttons.
         Box(
@@ -175,23 +235,20 @@ fun GamePlayScreen(
                 },
         )
 
-        // Top HUD bar (coins, deaths, time, live FPS/Hz, controls).
+        // Top HUD bar.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .safeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
                 .align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                color = Color(0xBB0F1522),
-                shape = RoundedCornerShape(12.dp),
-            ) {
+            Surface(color = Color(0xBB0F1522), shape = RoundedCornerShape(12.dp)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -214,26 +271,29 @@ fun GamePlayScreen(
                 }
             }
 
-            Surface(
-                color = Color(0xBB0F1522),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                val fpsText = if (snapshot.fps > 0f) "${"%.1f".format(snapshot.fps)} fps" else "fps n/a"
-                val hzText = if (snapshot.refreshRateHz > 0f) {
-                    "${"%.0f".format(snapshot.refreshRateHz)}/${"%.0f".format(snapshot.maxRefreshRateHz)} Hz"
-                } else {
-                    "Hz n/a"
+            if (powerPanelContent != null) {
+                powerPanelContent()
+            } else {
+                Surface(color = Color(0xBB0F1522), shape = RoundedCornerShape(12.dp)) {
+                    val fpsText = if (snapshot.fps > 0f) "${"%.1f".format(snapshot.fps)} fps" else "fps n/a"
+                    val hzText = if (snapshot.refreshRateHz > 0f) {
+                        "${"%.0f".format(snapshot.refreshRateHz)}/${"%.0f".format(snapshot.maxRefreshRateHz)} Hz"
+                    } else {
+                        "Hz n/a"
+                    }
+                    Text(
+                        text = "$fpsText • $hzText",
+                        color = Color(0xFF7CF7FF),
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
-                Text(
-                    text = "$fpsText • $hzText",
-                    color = Color(0xFF7CF7FF),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                HudSmallButton("Type") { showTypedDialog = true }
+                HudSmallButton("Rescan", onClick = onRescanToFix)
                 HudSmallButton("Zero") { tiltSensor.zero() }
                 if (!tiltSensor.isSensorMissing) {
                     HudSmallButton(if (showTouchControls) "Tilt" else "Touch") {
@@ -249,7 +309,49 @@ fun GamePlayScreen(
             }
         }
 
-        // Bottom touch fallback controls when enabled or sensor missing.
+        // Hold-to-talk Mic pill (bottom right when touch controls off, or centered bottom-right alongside Jump).
+        if (snapshot.phase == GamePhase.PLAYING) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .safeDrawingPadding()
+                    .padding(end = if (showTouchControls) 96.dp else 18.dp, bottom = 14.dp),
+            ) {
+                Surface(
+                    color = if (micHolding) Color(0xDDFF5252) else Color(0xCC1B2436),
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .pointerInput(hasMicPermission, voiceInput) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                if (!hasMicPermission) {
+                                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    waitForUpOrCancellation()
+                                } else {
+                                    micHolding = true
+                                    onMicActiveChanged(true)
+                                    partialTranscript = "Listening (${voiceInput.modeLabel()})…"
+                                    voiceInput.startListening()
+                                    waitForUpOrCancellation()
+                                    voiceInput.stopListening()
+                                }
+                            }
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (micHolding) "●" else "MIC",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Touch fallback buttons when enabled or sensor missing.
         if (showTouchControls && snapshot.phase == GamePhase.PLAYING) {
             Row(
                 modifier = Modifier
@@ -261,14 +363,8 @@ fun GamePlayScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HoldCircleButton(
-                        label = "◀",
-                        onHoldChanged = { leftHeld = it },
-                    )
-                    HoldCircleButton(
-                        label = "▶",
-                        onHoldChanged = { rightHeld = it },
-                    )
+                    HoldCircleButton("◀", onHoldChanged = { leftHeld = it })
+                    HoldCircleButton("▶", onHoldChanged = { rightHeld = it })
                 }
                 HoldCircleButton(
                     label = "▲",
@@ -280,14 +376,16 @@ fun GamePlayScreen(
             }
         }
 
-        // Caption pill (always shown when set).
-        snapshot.caption?.let { text ->
+        // Live partial transcript or Game Master / Voice / Director caption.
+        val captionToShow = partialTranscript ?: snapshot.caption
+        captionToShow?.let { text ->
             Surface(
-                color = Color(0xCC0B1020),
+                color = Color(0xDD0B1020),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp),
+                    .safeDrawingPadding()
+                    .padding(bottom = 16.dp, start = 80.dp, end = 160.dp),
             ) {
                 Text(
                     text = text,
@@ -298,7 +396,43 @@ fun GamePlayScreen(
             }
         }
 
-        // Pause overlay.
+        // Typed-command fallback dialog (always available even without mic or offline speech).
+        if (showTypedDialog) {
+            AlertDialog(
+                onDismissRequest = { showTypedDialog = false },
+                title = { Text("Voice Director (Typed Command)") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Recogniser: ${voiceInput.modeLabel()}",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                        OutlinedTextField(
+                            value = typedInput,
+                            onValueChange = { typedInput = it },
+                            placeholder = { Text("e.g. moon gravity, ice floor, two fast enemies") },
+                            singleLine = true,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val cmdText = typedInput
+                            typedInput = ""
+                            showTypedDialog = false
+                            dispatchTranscript(cmdText)
+                        },
+                    ) {
+                        Text("Apply")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTypedDialog = false }) { Text("Cancel") }
+                },
+            )
+        }
+
         if (snapshot.phase == GamePhase.PAUSED) {
             OverlayCard(
                 title = "Paused",
@@ -312,21 +446,16 @@ fun GamePlayScreen(
             )
         }
 
-        // Win overlay.
         if (snapshot.phase == GamePhase.WON) {
-            OverlayCard(
-                title = "Level Cleared!",
-                subtitle = "Time ${"%.1f".format(snapshot.elapsedSec)}s • " +
-                    "Coins ${snapshot.coinsCollected}/${snapshot.coinsTotal} • " +
-                    "Deaths ${snapshot.deaths}",
-                primaryLabel = "Play Again",
-                onPrimary = { engine.restartLevel() },
-                secondaryLabel = "Home",
-                onSecondary = onExit,
+            ResultScreen(
+                snapshot = snapshot,
+                canRescan = true,
+                onPlayAgain = { engine.restartLevel() },
+                onRescanToFix = onRescanToFix,
+                onNewSketch = onNewSketch,
             )
         }
 
-        // Unhandled render error fallback.
         val errorMsg = renderError ?: snapshot.renderError
         if (errorMsg != null) {
             OverlayCard(
@@ -350,7 +479,7 @@ private fun HudSmallButton(label: String, onClick: () -> Unit) {
             text = label,
             color = Color.White,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
         )
     }
 }

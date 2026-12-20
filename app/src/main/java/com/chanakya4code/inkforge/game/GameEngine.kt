@@ -44,6 +44,8 @@ class GameEngine(
     val telemetry: TelemetryMonitor = TelemetryMonitor(),
     var wallMaskBitmap: Bitmap? = null,
     var heroSpriteBitmap: Bitmap? = null,
+    private val initialCoins: Int = 0,
+    private val initialDeaths: Int = 0,
 ) {
     private val commandQueue = ConcurrentLinkedQueue<GameCommand>()
     private val jumpPressedFlag = AtomicBoolean(false)
@@ -57,11 +59,14 @@ class GameEngine(
     val heroController = HeroController(blueprint.hero.power)
     val triggerSystem = TriggerSystem(blueprint.objects, blueprint.goal)
     val enemySystem = EnemySystem()
+    val director = AdaptiveDirector(CoordinateMapper.nToWorld(blueprint.hero.x, blueprint.hero.y).x)
     val particles = Array(MAX_PARTICLES) { Particle() }
 
     var phase: GamePhase = GamePhase.PLAYING
         private set
     var theme: Theme = blueprint.theme
+        private set
+    var themeOverridden: Boolean = false
         private set
     var gravityMagnitude: Float = blueprint.physics.gravityY.coerceIn(Config.GRAVITY_MIN, Config.GRAVITY_MAX)
         private set
@@ -74,10 +79,10 @@ class GameEngine(
     var heroScale: Float = blueprint.physics.heroScale.coerceIn(Config.TINY_SCALE, Config.GIANT_SCALE)
         private set
 
-    var coinsCollected: Int = 0
+    var coinsCollected: Int = initialCoins
         private set
-    val coinsTotal: Int = blueprint.objects.count { it.type == com.chanakya4code.inkforge.domain.ObjectType.COIN }
-    var deaths: Int = 0
+    val coinsTotal: Int = blueprint.objects.count { it.type == com.chanakya4code.inkforge.domain.ObjectType.COIN } + initialCoins
+    var deaths: Int = initialDeaths
         private set
     var elapsedSec: Float = 0f
         private set
@@ -128,6 +133,22 @@ class GameEngine(
         pushSnapshotNow()
     }
 
+    /** Returns last grounded hero position in normalized coordinates for Rescan-to-fix (Part I9). */
+    fun lastGroundedNorm(): Pair<Float, Float>? =
+        director.lastGroundedSample()?.let { pt ->
+            val n = CoordinateMapper.worldToN(pt.x, pt.y)
+            n.x.coerceIn(0.03f, 0.97f) to n.y.coerceIn(0.12f, 0.95f)
+        }
+
+    /** Applies an automatic ambient-light theme switch unless overridden by user/voice (Part J1). */
+    fun applyAutoTheme(newTheme: Theme) {
+        if (themeOverridden) return
+        if (theme != newTheme) {
+            theme = newTheme
+            pushSnapshotNow()
+        }
+    }
+
     /** Restarts the current level cleanly. */
     fun restartLevel() {
         commandQueue.clear()
@@ -135,6 +156,7 @@ class GameEngine(
         paused = false
         phase = GamePhase.PLAYING
         theme = blueprint.theme
+        themeOverridden = false
         gravityMagnitude = blueprint.physics.gravityY.coerceIn(Config.GRAVITY_MIN, Config.GRAVITY_MAX)
         gravitySign = 1
         baseSurface = blueprint.physics.surface
@@ -147,6 +169,7 @@ class GameEngine(
         invulnTimer = 0f
         accumulator = 0f
         respawnPoint = CoordinateMapper.nToWorld(blueprint.hero.x, blueprint.hero.y)
+        director.reset()
         triggerSystem.resetAll()
         clearParticles()
         rebuildWorld()
@@ -248,6 +271,7 @@ class GameEngine(
             haptics?.play(HapticEvent.HARD_LANDING)
             spawnBurst(heroPos.x, heroPos.y - builtWorld.heroRadius * gravitySign, 6, 0xFFBBBBBB.toInt())
         }
+        director.updateGroundedSample(dt, heroOutcome.grounded, heroPos.x, heroPos.y)
 
         builtWorld.world.step(dt, Config.VEL_ITERS, Config.POS_ITERS)
 
@@ -353,7 +377,10 @@ class GameEngine(
                     SpeedPreset.DOUBLE -> Config.SPEED_MULT_DOUBLE
                 }
             }
-            is GameCommand.SetTheme -> theme = cmd.theme
+            is GameCommand.SetTheme -> {
+                theme = cmd.theme
+                themeOverridden = true
+            }
             is GameCommand.ScaleHero -> {
                 heroScale = when (cmd.size) {
                     HeroSize.TINY -> Config.TINY_SCALE
@@ -373,6 +400,7 @@ class GameEngine(
                 speedMultiplier = blueprint.physics.speedMultiplier
                 heroScale = blueprint.physics.heroScale.coerceIn(Config.TINY_SCALE, Config.GIANT_SCALE)
                 theme = blueprint.theme
+                themeOverridden = false
                 builtWorld.world.gravity = Vec2(0f, -gravityMagnitude * gravitySign)
                 builtWorld.rescaleHero(Config.HERO_RADIUS_M * heroScale, gravitySign)
             }
@@ -387,6 +415,20 @@ class GameEngine(
         dyingTimer = Config.RESPAWN_DELAY_S
         haptics?.play(HapticEvent.DEATH)
         spawnBurst(x, y, 24, 0xFFFF5252.toInt())
+
+        val reactions = director.onDeath(x, y, triggerSystem.checkpoints)
+        for (reaction in reactions) {
+            when (reaction) {
+                is DirectorReaction.AddCheckpoint -> {
+                    triggerSystem.checkpoints.add(RuntimeCheckpoint(reaction.x, reaction.y, activated = false))
+                    showCaption(reaction.caption, 3.5f)
+                }
+                is DirectorReaction.AssistEnemies -> {
+                    enemySystem.scaleAllSpeeds(reaction.speedFactor)
+                    showCaption(reaction.caption, 3.5f)
+                }
+            }
+        }
         pushSnapshotNow()
     }
 

@@ -81,5 +81,5 @@ Date: `2026-12-20`
 
 ## Known issues
 - Phase 1 crash found on device (`GameEngine.<init>` called `buildSnapshot()` before `phase`/`theme` initialized) — fixed and covered by `GameEngineTest`.
-- Pending: LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, and explicit separate verification of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270`.
-- Phase 1 quick device check (`realme RMX3853IN`): Demo Levels 1 & 2 run; tilt backward/forward, tap jump, haptics, and touch/tilt toggle all confirmed working by user.
+- Phase 2–3 quick device check (`realme RMX3853IN`, model absent fallback): Demo Sketch (CV + OCR + Play) worked with all functions; real drawing (floor + `MOON` top strip) built a playable floor with ball hero and rule chips; blank page showed error and blocked Play; low-light warning worked.
+- Pending: LiteRT-LM with pushed `gemma-4-E2B-it.litertlm` model, real-drawing obstacles + label accuracy ratio, Debug Stages `cv`/`ocr` timings, and explicit separate verification of clockwise tilt sign in both `ROTATION_90` and `ROTATION_270`.
