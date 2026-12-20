@@ -10,7 +10,13 @@ Date: `2026-12-20`
 |---|---|---|---|
 | `ExampleUnitTest` | 1 | 1 | 0 |
 | `SpikeAJBox2dTest` | 1 | 1 | 0 |
-| **Total (Phase 0)** | **2** | **2** | **0** |
+| `CoordinateMapperTest` | 3 | 3 | 0 |
+| `JBox2dWorldBuilderTest` | 2 | 2 | 0 |
+| `HeroControllerTest` | 6 | 6 | 0 |
+| `TriggerSystemTest` | 5 | 5 | 0 |
+| `EnemySystemTest` | 4 | 4 | 0 |
+| `TiltMapperTest` | 2 | 2 | 0 |
+| **Total (Phase 1)** | **24** | **24** | **0** |
 
 ## Manual matrix (Part L2)
 | # | Scenario | Result | Notes |
@@ -51,4 +57,4 @@ Date: `2026-12-20`
 | Battery % / temp / thermal (10 min soak) | pending | |
 
 ## Known issues
-- Physical phone not connected during Phase 0 build; Spikes B–E have not yet been executed on hardware.
+- Physical phone not connected during Phases 0–1; Spikes B–E, tilt sign direction in `ROTATION_90`/`ROTATION_270`, haptics, display refresh modes, and `lockHardwareCanvas()` have not yet been executed on hardware.
